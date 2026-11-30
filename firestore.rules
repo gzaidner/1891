@@ -1,0 +1,28 @@
+rules_version = '2';
+// Access: Google sign-in only. OWNER_EMAIL is the app owner (always admin, cannot be locked out).
+// Others are listed in access/main { admins: [...], users: [...] } (lower-case emails),
+// edited from the app's "משתמשים" tab.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function email() { return request.auth.token.email.lower(); }
+    function acc() { return get(/databases/$(database)/documents/access/main).data; }
+    function hasAcc() { return exists(/databases/$(database)/documents/access/main); }
+    function isOwner() { return signedIn() && email() == 'OWNER_EMAIL'; }
+    function isAdmin() { return isOwner() || (signedIn() && hasAcc() && email() in acc().get('admins', [])); }
+    function isUser() { return isAdmin() || (signedIn() && hasAcc() && email() in acc().get('users', [])); }
+
+    match /access/main {
+      allow read: if isAdmin();
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['admins', 'users'])
+        && request.resource.data.admins is list && request.resource.data.users is list;
+    }
+    match /{col}/{id} {
+      allow read, write: if col != 'access' && isUser();
+    }
+  }
+}

@@ -1,0 +1,74 @@
+// Firebase: Google sign-in + a thin Firestore adapter with the same shape backend.js
+// used against the claude.ai shared store (doc(path).get/set/delete/onSnapshot, collection().onSnapshot).
+import { initializeApp } from 'firebase/app';
+import { connectAuthEmulator, signInWithCredential, getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut as fbSignOut, getRedirectResult } from 'firebase/auth';
+import { connectFirestoreEmulator, initializeFirestore, doc, collection, getDoc, setDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
+import { firebaseConfig } from './firebase-config.js';
+
+// test builds only (VITE_EMULATOR=1): talk to the local Firebase emulators
+const EMU = import.meta.env.VITE_EMULATOR === '1';
+const cfg = EMU ? { apiKey: 'demo', authDomain: 'localhost', projectId: 'demo-hr1891', appId: 'demo' } : firebaseConfig;
+export const configured = !!(cfg.apiKey && cfg.projectId);
+let app, auth, fs;
+if (configured) {
+  app = initializeApp(cfg);
+  auth = getAuth(app);
+  auth.languageCode = 'he';
+  fs = initializeFirestore(app, { ignoreUndefinedProperties: true });
+  if (EMU) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectFirestoreEmulator(fs, '127.0.0.1', 8080);
+    window.__testSignIn = email => signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: email, email, email_verified: true }))); }
+  getRedirectResult(auth).catch(() => {});
+}
+
+export function watchUser(fn) {
+  if (!configured) { fn(null); return () => {}; }
+  return onAuthStateChanged(auth, fn);
+}
+export async function signIn() {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  try { await signInWithPopup(auth, provider); }
+  catch (e) {
+    if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) return signInWithRedirect(auth, provider);
+    if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) return;
+    throw e;
+  }
+}
+export const signOut = () => fbSignOut(auth).then(() => location.reload());
+
+const err = e => { const x = new Error(e?.message || String(e)); x.code = (e?.code || '').replace(/-/g, '_'); return x; };
+// Firestore can't store an array directly inside an array: wrap inner arrays as { _a: [...] }
+const enc = v => Array.isArray(v) ? v.map(x => (Array.isArray(x) ? { _a: enc(x) } : enc(x)))
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) : v;
+const dec = v => Array.isArray(v) ? v.map(x => (x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length === 1 && Array.isArray(x._a) ? dec(x._a) : dec(x)))
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dec(x)])) : v;
+const snap = s => ({ exists: s.exists(), id: s.id, data: () => dec(s.data()) });
+export const db = {
+  doc(path) {
+    const r = doc(fs, path);
+    return {
+      get: () => getDoc(r).then(snap, e => { throw err(e); }),
+      set: data => setDoc(r, enc(data)).catch(e => { throw err(e); }),
+      delete: () => deleteDoc(r).catch(e => { throw err(e); }),
+      onSnapshot: (ok, bad) => onSnapshot(r, s => ok(snap(s)), e => bad && bad(err(e))),
+    };
+  },
+  collection(name) {
+    return {
+      onSnapshot: (ok, bad) => onSnapshot(collection(fs, name), s => ok({ docs: s.docs.map(snap) }), e => bad && bad(err(e))),
+    };
+  },
+};
+
+// ---------- access list: access/main { admins: [emails], users: [emails] } ----------
+export const currentEmail = () => (auth?.currentUser?.email || '').toLowerCase();
+export async function readAccess() {
+  const s = await getDoc(doc(fs, 'access/main'));
+  return s.exists() ? s.data() : { admins: [], users: [] };
+}
+export const writeAccess = data => setDoc(doc(fs, 'access/main'), data);
+// a read that succeeds means the security rules let this user in
+export async function checkAccess() {
+  try { await getDoc(doc(fs, 'config/main')); return true; }
+  catch (e) { if (e?.code === 'permission-denied') return false; throw e; }
+}
