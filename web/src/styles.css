@@ -230,3 +230,6 @@ details.fold[open] > summary { margin-bottom: 8px; }
 .userbar button { background: transparent; color: inherit; border: 1px solid rgba(255,255,255,.5); border-radius: 6px; padding: 3px 8px; cursor: pointer; font-size: 12px; }
 @media (max-width: 520px) { .userbar .email { display: none; } }
 .alert.ok { background: #eaf3ec; color: #1d4d2b; }
+.rule-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0; }
+.rule-chip { border: 1px solid var(--line); background: #f7f9fc; border-radius: 999px; padding: 3px 10px; font-size: 13px; white-space: nowrap; }
+.rule-chip b { color: var(--navy); margin-inline-start: 4px; }

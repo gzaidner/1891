@@ -530,5 +530,5 @@ function autoMapRows(rowsCfg, groupKeys) {
 }
 
 export {
-  ATTACHED, NO_COMPANY, STATUS_CLASSES, PROF_COLS, profColsOf, isSignaller, isHqRow, hqAutoCol, tomchalColOf, DEFAULT_STATUS_CLASS, DEFAULT_PROFESSION_MAP, DEFAULT_CONSTANTS, defaultRows, isCombatRow, buildMasterIndex, enrichRows, namesCompatible, normName, normId, normHeader, profKey, cellValue, parseRaw, analyze, autoMapRows, groupKeyOf,
+  ATTACHED, NO_COMPANY, STATUS_CLASSES, PROF_COLS, profColsOf, isSignaller, isHqRow, hqAutoCol, hqFixedCol, companyFixedCol, tomchalColOf, DEFAULT_STATUS_CLASS, DEFAULT_PROFESSION_MAP, DEFAULT_CONSTANTS, defaultRows, isCombatRow, buildMasterIndex, enrichRows, namesCompatible, normName, normId, normHeader, profKey, cellValue, parseRaw, analyze, autoMapRows, groupKeyOf,
 };

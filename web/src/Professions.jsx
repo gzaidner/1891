@@ -230,23 +230,48 @@ export default function Professions({ state, analysis, saveSetting, notify, refr
 
   return (
     <div className="page">
-      <section className="panel" id="unmapped-roles">
+      {unmapped.length > 0 && <section className="panel" id="unmapped-roles">
         <div className="panel-h"><h2>תפקידים ללא עמודה בדמ"ח</h2>{unmapped.length > 0 && <span className="badge warn">{unmapped.length}</span>}</div>
-        <p className="muted small">תפקידים מעמודת התפקיד במאסטר שעדיין לא הוחלט איפה לספור אותם, מחוץ לשורות "כולם לוחמים" (בפלוגות א'-ד' תפקיד בלי עמודה נספר כלוחם. במפקדה, אג"ם, פלס"ם וחפ"ק מג"ד: נהג משא/משא כבד לנהג משא, חובשת לחובש, מפקד מכלול למ"פ ומעלה, וכל השאר לתומכ"ל). לכל תפקיד בחרו עמודה קיימת (או "לא קריטי"), או צרו עמודה חדשה בדמ"ח.</p>
+        <p className="muted small">תפקידים של חיילים מחוץ לפלוגות ולאג"ם/חפ"ק/פלס"ם (שם הכללים הקבועים קובעים) שעדיין לא הוחלט איפה לספור אותם. לכל תפקיד בחרו עמודה קיימת (או "לא קריטי"), או צרו עמודה חדשה בדמ"ח.</p>
         {data && <UnmappedRoles roles={unmapped} buckets={buckets} state={state} map={map} onMapped={move} notify={notify} refresh={async () => { await load(); await refresh(); }} />}
-      </section>
+      </section>}
 
       <section className="panel">
-        <div className="panel-h"><h2>מיפוי מקצועות לעמודות הדמ"ח</h2><span className="muted small">{data ? `${data.count} חיילים בטבלה` : ''}</span></div>
-        <div className="alert ok small"><b>כללים קבועים (גוברים על המיפוי כאן):</b>
+        <div className="panel-h"><h2>שיוך תפקידים לעמודות הדמ"ח</h2><span className="muted small">{data ? `${data.count} חיילים במאסטר` : ''}</span></div>
+        <div className="alert ok small"><b>כללים קבועים:</b>
           <ul>
             <li><b>פלוגות א'–ד':</b> מ"פ ← מ"פ ומעלה · חובש ← חובש · כל השאר ← לוחם.</li>
             <li><b>אג"ם, חפ"ק מג"ד, פלס"ם:</b> מג"ד, סמג"ד, מ"פ פלס"ם, ק' אג"ם, מפקד מכלול ← מ"פ ומעלה · חובש/חובשת ← חובש · נהג משא/משא כבד ← נהג משא · רופא, קרפ"ג ← מט"ב · כל השאר ← תומכ"ל.</li>
-          </ul>
-          המיפוי למטה משמש רק לחיילים מחוץ לשורות האלה (למשל מסופחים).</div>
-        <p className="muted small">המקצועות נלקחים מעמודת התפקיד בקובץ המאסטר (לשונית "מאסטר"). גררו כל מקצוע לעמודה שלו, או ל"לא קריטי". חייל נספר בעמודה אחת לכל היותר.</p>
-        {!profs.length && <div className="empty">עדיין אין מקצועות. בהעלאת המאסטר בחרו את עמודת התפקיד.</div>}
-        {profs.length > 0 && (
+          </ul></div>
+        {!data && <div className="loading">טוען…</div>}
+        {data && !Object.keys(data.ruled || {}).length && <div className="empty">עדיין אין נתונים. העלו מאסטר בלשונית "מאסטר".</div>}
+        {data && Object.keys(data.ruled || {}).length > 0 && (
+          <div className="buckets">
+            {state.profCols.filter(c => data.ruled[c.key]).map(c => {
+              const list = data.ruled[c.key];
+              const tot = list.reduce((n, e) => n + e.company + e.hq, 0);
+              return (
+                <div className="bucket" key={c.key}>
+                  <div className="bucket-h">{!c.custom && <span className="col-letter">{c.key}</span>}{c.label} <span className="badge">{tot}</span></div>
+                  <div className="rule-chips">
+                    {list.map(e => (
+                      <span className="rule-chip" key={e.name} title={[e.company && `פלוגות: ${e.company}`, e.hq && `אג"ם/חפ"ק/פלס"ם: ${e.hq}`].filter(Boolean).join(' · ')}>
+                        {e.name} <b>{e.company + e.hq}</b>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <p className="muted small">המספרים הם מתוך כל המאסטר. בדוח היומי נספרים רק הנוכחים.</p>
+      </section>
+
+      {profs.length > 0 && (
+      <section className="panel">
+        <div className="panel-h"><h2>מיפוי ידני לחיילים מחוץ לפלוגות ולמפקדה</h2></div>
+        <p className="muted small">חיילים שלא שייכים לפלוגות א'–ד' או לאג"ם/חפ"ק/פלס"ם (למשל מסופחים). גררו כל תפקיד לעמודה שלו, או ל"לא קריטי". חייל נספר בעמודה אחת לכל היותר.</p>
           <DndContext sensors={sensors} collisionDetection={collision} onDragStart={e => setActive(String(e.active.id))} onDragCancel={() => setActive(null)}
             onDragEnd={({ active: a, over }) => { setActive(null); if (!over) return; const key = String(a.id).slice(5); const t = String(over.id).replace('bucket:', ''); const cur = map[key] || 'pool'; if (t !== cur) move(key, t); }}>
             <h3>לא ממופים</h3>
@@ -261,8 +286,8 @@ export default function Professions({ state, analysis, saveSetting, notify, refr
             </div>
             <DragOverlay>{activeP ? <CardGhost label={activeP.name} count={activeP.count} /> : null}</DragOverlay>
           </DndContext>
-        )}
       </section>
+      )}
 
       <MissingList analysis={analysis} knownProfessions={profs.map(p => p.name)} notify={notify} onSaved={async () => { await load(); await refresh(); }} />
     </div>

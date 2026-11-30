@@ -246,17 +246,29 @@ async function handleGet(path) {
     return { meta: cache.masterMeta || {}, sample: cache.master.slice(0, 5), companies: [...new Set(cache.master.map(m => m.company).filter(Boolean))] };
   }
   if (p[0] === 'professions') {
-    const list = profRows();
-    const byKey = new Map(); // spellings that differ only in quotes/spaces are one role
-    // outside = soldiers not in a "כולם לוחמים" row (companies א'-ג'), where the role still needs a column
+    // Guy 2026-11-30: roles in company rows (א'-ד') and HQ rows (אג"ם/חפ"ק/פלס"ם) are placed by fixed rules;
+    // only roles of soldiers outside those rows (e.g. attached) are mapped by hand here
     const st = settings(), rowsCfg = st.rows;
     const tomchal = L.tomchalColOf(L.profColsOf(st));
-    // a role is settled by rule in a "כולם לוחמים" row, and in an HQ row once a תומכ"ל column exists
-    const combat = company => { const rc = rowsCfg.find(r => (r.sources || []).includes(company)); return L.isCombatRow(rc) || (!!tomchal && L.isHqRow(rc)); };
+    const byKey = new Map(); // spellings that differ only in quotes/spaces are one role
+    const ruled = {}; // column -> role -> { name, company, hq }
     const add = (name, outside) => { const key = L.profKey(name); if (!key) return; const e = byKey.get(key) || { name: name.trim(), key, count: 0, outside: 0 }; e.count++; if (outside) e.outside++; byKey.set(key, e); };
-    for (const r of list) add(r.profession, true);
-    for (const m of cache.master) if (m.prof) add(m.prof, !combat(m.company));
-    return { count: list.length + cache.master.length, professions: [...byKey.values()].sort((a, b) => b.count - a.count) };
+    for (const r of profRows()) add(r.profession, true);
+    for (const m of cache.master) {
+      const rc = rowsCfg.find(r => (r.sources || []).includes(m.company));
+      const prof = m.prof || '';
+      let col = null, kind = null;
+      if (L.isCombatRow(rc)) { col = L.companyFixedCol(prof); kind = 'company'; }
+      else if (L.isHqRow(rc)) { col = L.hqFixedCol(prof) || tomchal; kind = 'hq'; }
+      if (col) {
+        const k = L.profKey(prof) || '—';
+        const bucket = (ruled[col] = ruled[col] || {});
+        const e = bucket[k] || (bucket[k] = { name: prof.trim() || 'ללא תפקיד', company: 0, hq: 0 });
+        e[kind]++;
+      } else if (prof && rc) add(prof, true); // soldiers whose company has no DMAH row are not counted anyway
+    }
+    const ruledOut = Object.fromEntries(Object.entries(ruled).map(([c, m]) => [c, Object.values(m).sort((x, y) => (y.company + y.hq) - (x.company + x.hq))]));
+    return { count: cache.master.length, ruled: ruledOut, professions: [...byKey.values()].filter(e => e.outside > 0).map(e => ({ ...e, count: e.outside })).sort((a, b) => b.count - a.count) };
   }
   throw notFound();
 }
