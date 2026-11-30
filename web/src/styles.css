@@ -233,3 +233,4 @@ details.fold[open] > summary { margin-bottom: 8px; }
 .rule-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0; }
 .rule-chip { border: 1px solid var(--line); background: #f7f9fc; border-radius: 999px; padding: 3px 10px; font-size: 13px; white-space: nowrap; }
 .rule-chip b { color: var(--navy); margin-inline-start: 4px; }
+.badge.ok { background: #e3f2e7; color: #1d6b35; padding: 6px 12px; font-size: 13px; }

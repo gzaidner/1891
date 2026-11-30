@@ -43,10 +43,10 @@ export default function Settings({ state, analysis, saveSetting, notify }) {
           {[...statuses].map(s => (
             <div className="line" key={s}>
               <b className="grow" dir="auto">{s}</b>
-              <select value={settings.statusClass[s] || ''} onChange={e => saveSetting('statusClass', { ...settings.statusClass, [s]: e.target.value })}>
+              {s.trim() === 'נוכח' ? <span className="badge ok">נוכח (קבוע)</span> : <select value={settings.statusClass[s] || ''} onChange={e => saveSetting('statusClass', { ...settings.statusClass, [s]: e.target.value })}>
                 {!settings.statusClass[s] && <option value="">לא מסווג</option>}
                 {Object.entries(statusClasses).filter(([k]) => k !== 'present').map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-              </select>
+              </select>}
             </div>
           ))}
         </div>
