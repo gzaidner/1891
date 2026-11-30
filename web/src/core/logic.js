@@ -282,13 +282,25 @@ function enrichRows(rows, mIdx) {
 // headquarters rows: not a company row ("פלוגה …") and not the attached-soldiers row
 function isHqRow(rc) { return !!rc && !/^פלוגה /.test(normText(rc.name)) && !(rc.sources || []).includes(ATTACHED); }
 function tomchalColOf(PC) { return (PC.find(c => normName(c.label) === 'תומכל') || {}).key || null; }
-// Guy 2026-11-29: in HQ rows, נהג משא / משא כבד -> נהג משא, חובשת -> חובש, מפקד מכלול -> מ"פ ומעלה, anything else -> תומכ"ל
-function hqAutoCol(profession, tomchalCol) {
+// Guy 2026-11-30 fixed role rules. HQ rows (אג"ם / חפ"ק מג"ד / פלס"ם): מג"ד, סמג"ד, מ"פ פלס"ם, ק' אג"ם,
+// מפקד מכלול -> מ"פ ומעלה; חובש/חובשת -> חובש; נהג משא / משא כבד -> נהג משא; רופא, קרפ"ג -> מט"ב;
+// anything else (also an empty role or "לוחם") -> תומכ"ל.
+const HQ_I = /^(מגד|סמגד|מפ פלס|מפם|ק אגם|קצין אגם|מפקד מכלול)/;
+function hqFixedCol(profession) {
   const k = normName(profession);
-  if (/נהג משא|משא כבד/.test(k)) return 'L';
+  if (HQ_I.test(k)) return 'I';
   if (/^חובש/.test(k)) return 'J';
-  if (/^מפקד מכלול/.test(k)) return 'I';
-  return tomchalCol;
+  if (/נהג משא|משא כבד/.test(k)) return 'L';
+  if (/רופא|קרפג/.test(k)) return 'K';
+  return null;
+}
+function hqAutoCol(profession, tomchalCol) { return hqFixedCol(profession) || tomchalCol; }
+// Companies א'-ד': מ"פ -> מ"פ ומעלה; חובש -> חובש; every other role -> לוחם.
+function companyFixedCol(profession) {
+  const k = normName(profession);
+  if (/^מפ( |$)/.test(k)) return 'I';
+  if (/^חובש/.test(k)) return 'J';
+  return 'N';
 }
 // a signaller role: "קשר", "קשר מג"ד", "קשר"ג", "ס.קשר"ג" ...
 function isSignaller(profession) { return /קשר/.test(normName(profession)); }
@@ -391,26 +403,21 @@ function analyze({ rows: rawRows, meta }, s, profRows, manual, pnMap = new Map()
       let profCol = profession ? (profMap[profKey(profession)] || (via === 'default' ? 'N' : null)) : null;
       const noColumn = !!(profession && !profCol);
       if (profCol && profCol !== 'none' && !PC.some(c => c.key === profCol)) profCol = null; // column was deleted
-      // combat-company rows (פלוגה א'/ב'/ג' by default): everyone is לוחם unless חובש (J) or מ"פ ומעלה (I)
-      if (rowIdx >= 0 && isCombatRow(rowsCfg[rowIdx]) && profCol !== 'I' && profCol !== 'J') {
-        profCol = 'N';
-        if (!profession || via !== 'default') { via = 'company-rule'; }
+      // fixed rules by row type (Guy 2026-11-30); they override per-role mappings
+      if (rowIdx >= 0 && isCombatRow(rowsCfg[rowIdx])) {
+        profCol = companyFixedCol(via === 'default' ? '' : profession);
+        if (via !== 'default') via = 'company-rule';
+      } else if (rowIdx >= 0 && isHqRow(rowsCfg[rowIdx])) {
+        const fixed = via === 'default' ? null : hqFixedCol(profession);
+        if (fixed) { profCol = fixed; via = 'hq-rule'; }
+        else if (tomchalCol) {
+          if (via === 'default') attachedDefaultProf--;
+          profCol = tomchalCol; via = 'hq-rule';
+        }
       } else if (isSignaller(profession) && rowIdx >= 0 && /^פלוגה /.test(normText(rowsCfg[rowIdx].name))) {
-        // קשר in any company row (also ד') counts as לוחם
+        // קשר in a company row not marked "כולם לוחמים" still counts as לוחם
         profCol = 'N'; via = 'signal-rule';
-} else if (tomchalCol && isSignaller(profession) && rowIdx >= 0 && !/^פלוגה /.test(normText(rowsCfg[rowIdx].name))) {
-        // קשר outside the combat companies (אג"ם, פלס"ם, חפ"ק מג"ד) counts as תומכ"ל
-        profCol = tomchalCol; via = 'signal-rule';
-      } else if (!profCol && rowIdx >= 0 && isHqRow(rowsCfg[rowIdx])) {
-        // מפקדה / אג"ם / פלס"ם / חפ"ק מג"ד: a role with no column is placed by a fixed rule
-        const c = hqAutoCol(profession, tomchalCol);
-        if (c) { profCol = c; via = 'hq-rule'; }
       } else if (!profession) missingProfessions.push({ id: r.id, name: r.name, group: groupLabel(key) });
-      // Guy 2026-11-29: in HQ rows only a role literally "לוחם" stays לוחם; empty roles and other לוחם-mapped roles go to תומכ"ל
-      if (tomchalCol && profCol === 'N' && rowIdx >= 0 && isHqRow(rowsCfg[rowIdx]) && (via === 'default' || normName(profession) !== 'לוחם')) {
-        if (via === 'default') attachedDefaultProf--;
-        profCol = tomchalCol; via = 'hq-rule';
-      }
       if (noColumn && via !== 'signal-rule' && via !== 'company-rule' && via !== 'hq-rule') { const k = profKey(profession); const e = unmappedRoles.get(k) || { name: profession, key: k, count: 0 }; e.count++; unmappedRoles.set(k, e); }
       present.push({ status: r.status, id: r.id, pn: r.pn || (r.master && r.master.pn) || pnMap.get(r.id) || '', name: r.name, rowIdx, profession, profCol, via });
       if (rowIdx >= 0) {

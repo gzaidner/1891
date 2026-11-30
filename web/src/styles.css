@@ -229,3 +229,4 @@ details.fold[open] > summary { margin-bottom: 8px; }
 .userbar { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .9; margin-inline-start: auto; }
 .userbar button { background: transparent; color: inherit; border: 1px solid rgba(255,255,255,.5); border-radius: 6px; padding: 3px 8px; cursor: pointer; font-size: 12px; }
 @media (max-width: 520px) { .userbar .email { display: none; } }
+.alert.ok { background: #eaf3ec; color: #1d4d2b; }

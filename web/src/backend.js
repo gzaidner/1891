@@ -176,8 +176,14 @@ function settings() {
     professionMap: { ...L.DEFAULT_PROFESSION_MAP, ...(c.professionMap || {}) },
     constants: deepMerge(L.DEFAULT_CONSTANTS, c.constants || {}),
     rowsAutoMapped: !!c.rowsAutoMapped,
-    customCols: c.customCols || [],
+    // תומכ"ל is there from the start (HQ rule); it can still be deleted in the professions tab
+    customCols: withTomchal(c.customCols || []),
   };
+}
+// Guy 2026-11-30: the DMAH always has a תומכ"ל column right after מ"כ צמ"ה
+function withTomchal(cols) {
+  const rest = cols.filter(c => L.normName(c.label) !== 'תומכל');
+  return [cols.find(c => L.normName(c.label) === 'תומכל') || { key: 'cTOMCHAL', label: 'תומכ"ל' }, ...rest];
 }
 function deepMerge(a, b) {
   const out = JSON.parse(JSON.stringify(a));

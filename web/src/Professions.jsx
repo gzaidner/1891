@@ -238,7 +238,13 @@ export default function Professions({ state, analysis, saveSetting, notify, refr
 
       <section className="panel">
         <div className="panel-h"><h2>מיפוי מקצועות לעמודות הדמ"ח</h2><span className="muted small">{data ? `${data.count} חיילים בטבלה` : ''}</span></div>
-        <p className="muted small">המקצועות נלקחים מעמודת התפקיד בקובץ המאסטר (לשונית "מאסטר"). גררו כל מקצוע לעמודה שלו, או ל"לא קריטי". חייל נספר בעמודה אחת לכל היותר. מקצוע שלא ממופה לא נספר באף עמודה.</p>
+        <div className="alert ok small"><b>כללים קבועים (גוברים על המיפוי כאן):</b>
+          <ul>
+            <li><b>פלוגות א'–ד':</b> מ"פ ← מ"פ ומעלה · חובש ← חובש · כל השאר ← לוחם.</li>
+            <li><b>אג"ם, חפ"ק מג"ד, פלס"ם:</b> מג"ד, סמג"ד, מ"פ פלס"ם, ק' אג"ם, מפקד מכלול ← מ"פ ומעלה · חובש/חובשת ← חובש · נהג משא/משא כבד ← נהג משא · רופא, קרפ"ג ← מט"ב · כל השאר ← תומכ"ל.</li>
+          </ul>
+          המיפוי למטה משמש רק לחיילים מחוץ לשורות האלה (למשל מסופחים).</div>
+        <p className="muted small">המקצועות נלקחים מעמודת התפקיד בקובץ המאסטר (לשונית "מאסטר"). גררו כל מקצוע לעמודה שלו, או ל"לא קריטי". חייל נספר בעמודה אחת לכל היותר.</p>
         {!profs.length && <div className="empty">עדיין אין מקצועות. בהעלאת המאסטר בחרו את עמודת התפקיד.</div>}
         {profs.length > 0 && (
           <DndContext sensors={sensors} collisionDetection={collision} onDragStart={e => setActive(String(e.active.id))} onDragCancel={() => setActive(null)}
