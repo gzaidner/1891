@@ -234,3 +234,10 @@ details.fold[open] > summary { margin-bottom: 8px; }
 .rule-chip { border: 1px solid var(--line); background: #f7f9fc; border-radius: 999px; padding: 3px 10px; font-size: 13px; white-space: nowrap; }
 .rule-chip b { color: var(--navy); margin-inline-start: 4px; }
 .badge.ok { background: #e3f2e7; color: #1d6b35; padding: 6px 12px; font-size: 13px; }
+.btn.wide { width: 100%; justify-content: center; }
+.gate-form { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.gate-form input { min-height: 42px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 16px; text-align: right; }
+.gate-form input::placeholder { text-align: right; }
+.or { width: 100%; display: flex; align-items: center; gap: 8px; color: #8a94a6; font-size: 13px; margin: 4px 0; }
+.or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.gate-card .alert { width: 100%; box-sizing: border-box; }

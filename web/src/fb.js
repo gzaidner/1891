@@ -1,7 +1,7 @@
 // Firebase: Google sign-in + a thin Firestore adapter with the same shape backend.js
 // used against the claude.ai shared store (doc(path).get/set/delete/onSnapshot, collection().onSnapshot).
 import { initializeApp } from 'firebase/app';
-import { connectAuthEmulator, signInWithCredential, getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut as fbSignOut, getRedirectResult } from 'firebase/auth';
+import { connectAuthEmulator, signInWithCredential, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut as fbSignOut, getRedirectResult } from 'firebase/auth';
 import { connectFirestoreEmulator, initializeFirestore, doc, collection, getDoc, setDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
 import { firebaseConfig } from './firebase-config.js';
 
@@ -34,6 +34,16 @@ export async function signIn() {
     throw e;
   }
 }
+// any e-mail address: e-mail + password, verified by a link sent to the address
+const actionSettings = () => ({ url: location.origin + location.pathname });
+export const signInEmail = (email, pw) => signInWithEmailAndPassword(auth, email.trim(), pw);
+export async function signUpEmail(email, pw) {
+  const cred = await createUserWithEmailAndPassword(auth, email.trim(), pw);
+  await sendEmailVerification(cred.user, actionSettings()).catch(() => sendEmailVerification(cred.user));
+}
+export const resendVerification = () => sendEmailVerification(auth.currentUser, actionSettings()).catch(() => sendEmailVerification(auth.currentUser));
+export const resetPassword = email => sendPasswordResetEmail(auth, email.trim(), actionSettings()).catch(() => sendPasswordResetEmail(auth, email.trim()));
+export async function reloadUser() { await auth.currentUser?.reload(); await auth.currentUser?.getIdToken(true); return auth.currentUser; }
 export const signOut = () => fbSignOut(auth).then(() => location.reload());
 
 const err = e => { const x = new Error(e?.message || String(e)); x.code = (e?.code || '').replace(/-/g, '_'); return x; };

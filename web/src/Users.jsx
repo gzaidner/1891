@@ -32,9 +32,9 @@ export default function Users({ notify }) {
     <div className="page">
       <section className="panel">
         <div className="panel-h"><h2>משתמשים מורשים</h2></div>
-        <p className="muted small">רק מי שהג'ימייל שלו (חשבון Google) ברשימה יכול להיכנס ולראות את הנתונים. מנהל יכול גם לערוך את הרשימה הזו.</p>
+        <p className="muted small">רק מי שהמייל שלו ברשימה יכול להיכנס ולראות את הנתונים. אפשר כל כתובת מייל: עם Gmail נכנסים בכפתור Google, ועם כל מייל אחר נרשמים במסך הכניסה עם סיסמה (ומאמתים בקישור שנשלח למייל). מנהל יכול גם לערוך את הרשימה הזו. כל המשתמשים יכולים להפיק ולהוריד דוחות.</p>
         <div className="add-user">
-          <input type="email" dir="ltr" placeholder="name@gmail.com" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} />
+          <input type="email" dir="ltr" placeholder="name@example.com" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} />
           <label className="small"><input type="checkbox" checked={asAdmin} onChange={e => setAsAdmin(e.target.checked)} /> מנהל</label>
           <button className="btn primary" onClick={add}>הוספה</button>
         </div>
