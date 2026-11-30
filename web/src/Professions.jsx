@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DndContext, DragOverlay, pointerWithin, rectIntersection } from '@dnd-kit/core';
 import { Card, CardGhost, Zone, useBoardSensors } from './dnd.jsx';
 import { api } from './api.js';
-import { isSignaller, normName } from './core/logic.js';
+import { isSignaller, normName, companyFixedCol, hqFixedCol, tomchalColOf } from './core/logic.js';
 
 const colLetter = i => { let s = ''; i += 1; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 
@@ -189,6 +189,23 @@ export default function Professions({ state, analysis, saveSetting, notify, refr
   const load = () => api.get('/professions').then(setData).catch(e => notify(e.message));
   useEffect(() => { load(); }, []); // eslint-disable-line
   useEffect(() => setMap(state.settings.professionMap), [state.settings.professionMap]);
+  const overrides = state.settings.ruleOverrides || { company: {}, hq: {} };
+  const ovSig = JSON.stringify(overrides);
+  useEffect(() => { if (data) load(); }, [ovSig]); // eslint-disable-line
+  const [ruleActive, setRuleActive] = useState(null);
+  // move a role (in the rule-placed rows) to another column: saved per row type it appears in
+  function moveRuled(entry, target) {
+    const next = { company: { ...(overrides.company || {}) }, hq: { ...(overrides.hq || {}) } };
+    const tom = tomchalColOf(state.profCols);
+    const roleName = entry.key === '_' ? '' : entry.name;
+    for (const kind of ['company', 'hq']) {
+      if (!entry[kind]) continue;
+      const def = kind === 'company' ? companyFixedCol(roleName) : (hqFixedCol(roleName) || tom);
+      if (target === def) delete next[kind][entry.key]; else next[kind][entry.key] = target;
+    }
+    saveSetting('ruleOverrides', next);
+  }
+  const movedCount = Object.keys(overrides.company || {}).length + Object.keys(overrides.hq || {}).length;
 
   const buckets = [...state.profCols, { key: 'none', label: 'לא קריטי' }];
   const profs = data?.professions || [];
@@ -209,7 +226,7 @@ export default function Professions({ state, analysis, saveSetting, notify, refr
   const cardEl = (p, where) => <Card key={p.key} id={'card:' + p.key} label={p.name} count={p.count} options={options} current={where} onMove={t => move(p.key, t)} onRemove={where !== 'pool' ? () => move(p.key, 'pool') : undefined} />;
 
   const collision = args => {
-    const hits = pointerWithin({ ...args, droppableContainers: args.droppableContainers.filter(c => !String(c.id).startsWith('card:')) });
+    const hits = pointerWithin({ ...args, droppableContainers: args.droppableContainers.filter(c => !String(c.id).startsWith('card:') && !String(c.id).startsWith('rule:')) });
     return hits.length ? hits : rectIntersection(args);
   };
   const activeP = active ? profs.find(p => 'card:' + p.key === active) : null;
@@ -242,29 +259,44 @@ export default function Professions({ state, analysis, saveSetting, notify, refr
           <ul>
             <li><b>פלוגות א'–ד':</b> מ"פ ← מ"פ ומעלה · חובש ← חובש · כל השאר ← לוחם.</li>
             <li><b>אג"ם, חפ"ק מג"ד, פלס"ם:</b> מג"ד, סמג"ד, מ"פ פלס"ם, ק' אג"ם, מפקד מכלול ← מ"פ ומעלה · חובש/חובשת ← חובש · נהג משא/משא כבד ← נהג משא · רופא, קרפ"ג ← מט"ב · כל השאר ← תומכ"ל.</li>
-          </ul></div>
+          </ul>✎ = תפקיד שהוזז ידנית מהעמודה שהכללים קובעים.</div>
         {!data && <div className="loading">טוען…</div>}
         {data && !Object.keys(data.ruled || {}).length && <div className="empty">עדיין אין נתונים. העלו מאסטר בלשונית "מאסטר".</div>}
-        {data && Object.keys(data.ruled || {}).length > 0 && (
-          <div className="buckets">
-            {state.profCols.filter(c => data.ruled[c.key]).map(c => {
-              const list = data.ruled[c.key];
-              const tot = list.reduce((n, e) => n + e.company + e.hq, 0);
-              return (
-                <div className="bucket" key={c.key}>
-                  <div className="bucket-h">{!c.custom && <span className="col-letter">{c.key}</span>}{c.label} <span className="badge">{tot}</span></div>
-                  <div className="rule-chips">
-                    {list.map(e => (
-                      <span className="rule-chip" key={e.name} title={[e.company && `פלוגות: ${e.company}`, e.hq && `אג"ם/חפ"ק/פלס"ם: ${e.hq}`].filter(Boolean).join(' · ')}>
-                        {e.name} <b>{e.company + e.hq}</b>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        {data && Object.keys(data.ruled || {}).length > 0 && (() => {
+          const ruleBuckets = [...state.profCols, { key: 'none', label: 'לא קריטי' }];
+          const all = Object.entries(data.ruled).flatMap(([col, list]) => list.map(e => ({ ...e, col })));
+          const activeE = ruleActive ? all.find(e => 'rule:' + e.col + ':' + e.key === ruleActive) : null;
+          const opts = ruleBuckets.map(b => ({ value: b.key, label: b.label }));
+          return (
+            <DndContext sensors={sensors} collisionDetection={collision} onDragStart={e => setRuleActive(String(e.active.id))} onDragCancel={() => setRuleActive(null)}
+              onDragEnd={({ active: act, over }) => {
+                setRuleActive(null); if (!over) return;
+                const e = all.find(x => 'rule:' + x.col + ':' + x.key === String(act.id));
+                const t = String(over.id).replace('rbucket:', '');
+                if (e && t !== e.col) moveRuled(e, t);
+              }}>
+              <p className="muted small">אפשר לגרור תפקיד לעמודה אחרת (או לבחור מהרשימה שעל הכרטיס). השינוי חל מיד על הדמ"ח, ועל הדוח של היום שכבר הופק.{movedCount > 0 && <> · <button className="btn link" onClick={() => saveSetting('ruleOverrides', { company: {}, hq: {} })}>החזר הכול לכללים ({movedCount})</button></>}</p>
+              <div className="buckets">
+                {ruleBuckets.map(c => {
+                  const list = data.ruled[c.key] || [];
+                  const tot = list.reduce((n, e) => n + e.company + e.hq, 0);
+                  return (
+                    <div className={'bucket' + (c.key === 'none' ? ' none' : '')} key={c.key}>
+                      <div className="bucket-h">{c.key !== 'none' && !c.custom && <span className="col-letter">{c.key}</span>}{c.label} {tot > 0 && <span className="badge">{tot}</span>}</div>
+                      <Zone id={'rbucket:' + c.key} empty="—">
+                        {list.map(e => (
+                          <Card key={e.key} id={'rule:' + c.key + ':' + e.key} label={(e.moved.company || e.moved.hq ? '✎ ' : '') + e.name} count={e.company + e.hq}
+                            options={opts} current={c.key} onMove={t => t !== c.key && moveRuled({ ...e, col: c.key }, t)} />
+                        ))}
+                      </Zone>
+                    </div>
+                  );
+                })}
+              </div>
+              <DragOverlay>{activeE ? <CardGhost label={activeE.name} count={activeE.company + activeE.hq} /> : null}</DragOverlay>
+            </DndContext>
+          );
+        })()}
         <p className="muted small">המספרים הם מתוך כל המאסטר. בדוח היומי נספרים רק הנוכחים.</p>
       </section>
 

@@ -63,9 +63,13 @@ export default function App({ user, admin }) {
   const saveSetting = useCallback(async (key, value) => {
     try {
       await api.put(`/settings/${key}`, { value });
+      // a report already generated for the open day is regenerated, so the DMAH follows the change at once
+      if (analysis?.day?.generatedAt && !analysis.blockers?.length) {
+        try { await api.post(`/days/${date}/generate`); } catch { /* now blocked: the page shows why */ }
+      }
       await refresh();
     } catch (e) { notify(e.message); }
-  }, [refresh, notify]);
+  }, [refresh, notify, analysis, date]);
 
   if (error) return <div className="fatal">שגיאה בטעינה: {error}</div>;
   if (!state || !date) return <div className="loading">טוען…</div>;

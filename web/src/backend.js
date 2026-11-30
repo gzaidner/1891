@@ -178,6 +178,7 @@ function settings() {
     rowsAutoMapped: !!c.rowsAutoMapped,
     // תומכ"ל is there from the start (HQ rule); it can still be deleted in the professions tab
     customCols: withTomchal(c.customCols || []),
+    ruleOverrides: c.ruleOverrides || { company: {}, hq: {} },
   };
 }
 // Guy 2026-11-30: the DMAH always has a תומכ"ל column right after מ"כ צמ"ה
@@ -254,18 +255,21 @@ async function handleGet(path) {
     const ruled = {}; // column -> role -> { name, company, hq }
     const add = (name, outside) => { const key = L.profKey(name); if (!key) return; const e = byKey.get(key) || { name: name.trim(), key, count: 0, outside: 0 }; e.count++; if (outside) e.outside++; byKey.set(key, e); };
     for (const r of profRows()) add(r.profession, true);
+    const ov = st.ruleOverrides || {};
     for (const m of cache.master) {
       const rc = rowsCfg.find(r => (r.sources || []).includes(m.company));
       const prof = m.prof || '';
-      let col = null, kind = null;
-      if (L.isCombatRow(rc)) { col = L.companyFixedCol(prof); kind = 'company'; }
-      else if (L.isHqRow(rc)) { col = L.hqFixedCol(prof) || tomchal; kind = 'hq'; }
-      if (col) {
-        const k = L.profKey(prof) || '—';
-        const bucket = (ruled[col] = ruled[col] || {});
-        const e = bucket[k] || (bucket[k] = { name: prof.trim() || 'ללא תפקיד', company: 0, hq: 0 });
-        e[kind]++;
-      } else if (prof && rc) add(prof, true); // soldiers whose company has no DMAH row are not counted anyway
+      const kind = L.isCombatRow(rc) ? 'company' : L.isHqRow(rc) ? 'hq' : null;
+      if (!kind) { if (prof && rc) add(prof, true); continue; } // soldiers whose company has no DMAH row are not counted anyway
+      const rk = L.ruleRoleKey(prof);
+      const o = (ov[kind] || {})[rk];
+      const col = o && (o === 'none' || L.profColsOf(st).some(c => c.key === o)) ? o
+        : kind === 'company' ? L.companyFixedCol(prof) : (L.hqFixedCol(prof) || tomchal);
+      if (!col) { if (prof) add(prof, true); continue; }
+      const bucket = (ruled[col] = ruled[col] || {});
+      const e = bucket[rk] || (bucket[rk] = { key: rk, name: prof.trim() || 'ללא תפקיד', company: 0, hq: 0, moved: { company: false, hq: false } });
+      e[kind]++;
+      if (o) e.moved[kind] = true;
     }
     const ruledOut = Object.fromEntries(Object.entries(ruled).map(([c, m]) => [c, Object.values(m).sort((x, y) => (y.company + y.hq) - (x.company + x.hq))]));
     return { count: cache.master.length, ruled: ruledOut, professions: [...byKey.values()].filter(e => e.outside > 0).map(e => ({ ...e, count: e.outside })).sort((a, b) => b.count - a.count) };

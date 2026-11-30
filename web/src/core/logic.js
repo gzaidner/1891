@@ -294,6 +294,8 @@ function hqFixedCol(profession) {
   if (/רופא|קרפג/.test(k)) return 'K';
   return null;
 }
+// key of a role in ruleOverrides; '_' = no role
+function ruleRoleKey(profession) { return profKey(profession) || '_'; }
 function hqAutoCol(profession, tomchalCol) { return hqFixedCol(profession) || tomchalCol; }
 // Companies א'-ד': מ"פ -> מ"פ ומעלה; חובש -> חובש; every other role -> לוחם.
 function companyFixedCol(profession) {
@@ -404,10 +406,16 @@ function analyze({ rows: rawRows, meta }, s, profRows, manual, pnMap = new Map()
       const noColumn = !!(profession && !profCol);
       if (profCol && profCol !== 'none' && !PC.some(c => c.key === profCol)) profCol = null; // column was deleted
       // fixed rules by row type (Guy 2026-11-30); they override per-role mappings
-      if (rowIdx >= 0 && isCombatRow(rowsCfg[rowIdx])) {
+      // a role dragged to another column in the professions tab (per row type) wins over the rules
+      const ruleKind = rowIdx >= 0 ? (isCombatRow(rowsCfg[rowIdx]) ? 'company' : isHqRow(rowsCfg[rowIdx]) ? 'hq' : null) : null;
+      const ov = ruleKind ? ((s.ruleOverrides || {})[ruleKind] || {})[ruleRoleKey(via === 'default' ? '' : profession)] : null;
+      if (ov && (ov === 'none' || PC.some(c => c.key === ov))) {
+        if (via === 'default' && ov !== 'N') attachedDefaultProf--;
+        profCol = ov; via = 'override';
+      } else if (ruleKind === 'company') {
         profCol = companyFixedCol(via === 'default' ? '' : profession);
         if (via !== 'default') via = 'company-rule';
-      } else if (rowIdx >= 0 && isHqRow(rowsCfg[rowIdx])) {
+      } else if (ruleKind === 'hq') {
         const fixed = via === 'default' ? null : hqFixedCol(profession);
         if (fixed) { profCol = fixed; via = 'hq-rule'; }
         else if (tomchalCol) {
@@ -418,7 +426,7 @@ function analyze({ rows: rawRows, meta }, s, profRows, manual, pnMap = new Map()
         // קשר in a company row not marked "כולם לוחמים" still counts as לוחם
         profCol = 'N'; via = 'signal-rule';
       } else if (!profession) missingProfessions.push({ id: r.id, name: r.name, group: groupLabel(key) });
-      if (noColumn && via !== 'signal-rule' && via !== 'company-rule' && via !== 'hq-rule') { const k = profKey(profession); const e = unmappedRoles.get(k) || { name: profession, key: k, count: 0 }; e.count++; unmappedRoles.set(k, e); }
+      if (noColumn && via !== 'signal-rule' && via !== 'company-rule' && via !== 'hq-rule' && via !== 'override') { const k = profKey(profession); const e = unmappedRoles.get(k) || { name: profession, key: k, count: 0 }; e.count++; unmappedRoles.set(k, e); }
       present.push({ status: r.status, id: r.id, pn: r.pn || (r.master && r.master.pn) || pnMap.get(r.id) || '', name: r.name, rowIdx, profession, profCol, via });
       if (rowIdx >= 0) {
         dmah[rowIdx].R++;
@@ -530,5 +538,5 @@ function autoMapRows(rowsCfg, groupKeys) {
 }
 
 export {
-  ATTACHED, NO_COMPANY, STATUS_CLASSES, PROF_COLS, profColsOf, isSignaller, isHqRow, hqAutoCol, hqFixedCol, companyFixedCol, tomchalColOf, DEFAULT_STATUS_CLASS, DEFAULT_PROFESSION_MAP, DEFAULT_CONSTANTS, defaultRows, isCombatRow, buildMasterIndex, enrichRows, namesCompatible, normName, normId, normHeader, profKey, cellValue, parseRaw, analyze, autoMapRows, groupKeyOf,
+  ATTACHED, NO_COMPANY, STATUS_CLASSES, PROF_COLS, profColsOf, isSignaller, isHqRow, hqAutoCol, hqFixedCol, companyFixedCol, ruleRoleKey, tomchalColOf, DEFAULT_STATUS_CLASS, DEFAULT_PROFESSION_MAP, DEFAULT_CONSTANTS, defaultRows, isCombatRow, buildMasterIndex, enrichRows, namesCompatible, normName, normId, normHeader, profKey, cellValue, parseRaw, analyze, autoMapRows, groupKeyOf,
 };
