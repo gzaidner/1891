@@ -285,7 +285,7 @@ function tomchalColOf(PC) { return (PC.find(c => normName(c.label) === 'תומכ
 // Guy 2026-11-30 fixed role rules. HQ rows (אג"ם / חפ"ק מג"ד / פלס"ם): מג"ד, סמג"ד, מ"פ פלס"ם, ק' אג"ם,
 // מפקד מכלול -> מ"פ ומעלה; חובש/חובשת -> חובש; נהג משא / משא כבד -> נהג משא; רופא, קרפ"ג -> מט"ב;
 // anything else (also an empty role or "לוחם") -> תומכ"ל.
-const HQ_I = /^(מגד|סמגד|מפ פלס|מפם|ק אגם|קצין אגם|מפקד מכלול)/;
+const HQ_I = /^(מגד|סמגד|מפ פלס|מפם|מפ$|ק אגם|קצין אגם|מפקד מכלול)/; // "מפ" alone in פלס"ם = מ"פ פלס"ם
 function hqFixedCol(profession) {
   const k = normName(profession);
   if (HQ_I.test(k)) return 'I';
