@@ -23,3 +23,4 @@
 .adm-q { max-width: 200px; }
 .adm-data { margin: 0; padding-inline-start: 18px; line-height: 1.9; }
 .btn.danger { background: #b3261e; color: #fff; border-color: #b3261e; }
+.sa-hidden { position: absolute; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; inset-inline-start: -9999px; }

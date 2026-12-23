@@ -127,6 +127,12 @@ function Gate() {
   );
 }
 
+// keeps the soldiers' personal records (my.html) up to date while an editor has any of these pages open
+function Publisher({ force }) {
+  return <iframe className="sa-hidden" title="עדכון הלוחות האישיים" aria-hidden="true" tabIndex={-1}
+    src={'./pages/board.html?publish=1' + (force ? '&force=1&t=' + force : '') + '&v=' + __BUILD__} />;
+}
+
 function TopBar({ user, admin, children }) {
   return (
     <header className="sa-top">
@@ -172,6 +178,7 @@ function Shell({ user, admin }) {
           {PAGE.views.map(([, label], i) => <button key={i} role="tab" aria-selected={view === i} className={view === i ? 'on' : ''} onClick={() => setView(i)}>{label}</button>)}
         </nav>
       )}
+      {!(PAGE_ID === 'shifts' && view === 0) && <Publisher />}
       <iframe key={view} className="sa-frame" title={PAGE.views[view][1]} src={PAGE.views[view][0] + '?v=' + __BUILD__} />
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
@@ -196,6 +203,8 @@ function Admin({ user }) {
   const [q, setQ] = useState('');
   const [toast, setToast] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [pub, setPub] = useState(null);
+  const [force, setForce] = useState(0);
   const say = m => { setToast(m); setTimeout(() => setToast(''), 3000); };
   const load = async () => {
     const fs = getFs();
@@ -209,6 +218,8 @@ function Admin({ user }) {
       const br = await getDoc(doc(fs, 'board_roster/main'));
       const tp = await getDoc(doc(fs, 'tasks_plan/main'));
       setData({ soldiers: sz.size, board: br.exists() ? (br.data().people || []).length : 0, tasks: tp.exists() });
+      const pc = await getDoc(doc(fs, 'pub_cfg/main'));
+      setPub(pc.exists() ? pc.data() : {});
     } catch { setData({ soldiers: '?', board: '?', tasks: false }); }
   };
   useEffect(() => { load(); }, []);
@@ -295,6 +306,18 @@ function Admin({ user }) {
             <li>לוח שיבוצים: <b>{data ? data.board : '…'}</b> אנשים ברשימה</li>
             <li>מערך משימות 24/7: {data ? (data.tasks ? 'יש הגדרות שמורות' : 'עוד לא נשמרו הגדרות') : '…'}</li>
           </ul>
+        </section>
+
+        <section className="panel">
+          <div className="panel-h"><h2>הלוח האישי של כל חייל</h2></div>
+          <p className="muted small">כל חייל נכנס בשם ושם משפחה ורואה רק את היציאות שלו ואת המשימות שלו ל-24 השעות הקרובות. הלוחות מתעדכנים לבד אחרי כל שינוי בשבצק או בלוח השיבוצים, כשמישהו מהעורכים פתוח באחד הדפים. מי שיודע שם של חייל יכול לראות את הלוח שלו.</p>
+          <p className="small">קישור לשליחה לחיילים: <b dir="ltr">{location.origin + location.pathname.replace(/admin\.html$/, '') + 'my.html'}</b></p>
+          <p className="small">עודכן לאחרונה: <b>{pub ? (pub.at ? when(pub.at) + ` · ${pub.count || 0} חיילים` : 'עוד לא') : '…'}</b></p>
+          <div className="row-wrap">
+            <button className="btn" onClick={() => { navigator.clipboard && navigator.clipboard.writeText(location.origin + location.pathname.replace(/admin\.html$/, '') + 'my.html').then(() => say('הקישור הועתק'), () => {}); }}>העתקת הקישור</button>
+            <button className="btn" onClick={() => { setForce(Date.now()); say('מעדכן…'); setTimeout(load, 8000); }}>עדכן עכשיו</button>
+          </div>
+          {force ? <Publisher force={force} /> : <Publisher />}
         </section>
 
         <section className="panel">

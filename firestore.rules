@@ -23,5 +23,9 @@ service cloud.firestore {
     match /{col}/{id} {
       allow read, write: if col != 'access' && isUser();
     }
+    // my.html: a soldier's personal record is read by its exact id, without signing in (never listed).
+    // The records are written by signed-in users through the rule above (from the לוח שיבוצים page).
+    match /pub_me/{id} { allow get: if true; }
+    match /pub_key/{id} { allow get: if true; }
   }
 }

@@ -14,7 +14,7 @@ function szChanged(){if(SZ.a&&SZ.b){SZ.loaded=true;if(window.__szChanged)window.
 Promise.resolve(window.claude&&window.claude.use&&window.parent&&window.parent.__claudeUse?window.parent.__claudeUse("db","sz"):null).catch(function(){return null}).then(function(db){
   if(!db)return;
   db.doc("config/main").onSnapshot(function(s){SZ.cfg=s.exists?s.data():null;SZ.a=true;szChanged()},function(){});
-  db.collection("soldiers").onSnapshot(function(s){var by={};s.docs.forEach(function(d){var x=d.data();if(x&&x.name)by[szNm(x.name)]=x.marks||{}});SZ.by=by;SZ.b=true;szChanged()},function(){});
+  db.collection("soldiers").onSnapshot(function(s){var by={},team={};s.docs.forEach(function(d){var x=d.data();if(x&&x.name){by[szNm(x.name)]=x.marks||{};team[szNm(x.name)]=x.team||""}});SZ.by=by;SZ.team=team;SZ.b=true;szChanged()},function(){});
 });
 </script>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
@@ -710,6 +710,7 @@ function prune(){
   for(k in state.vac){if(dayNum(k)<cut)delete state.vac[k]}
 }
 function save(){
+  pubSoon();
   prune();
   try{localStorage.setItem(LS,JSON.stringify(state))}catch(_){}
   if(!docRef||readOnly){setStatus(readOnly?"אין הרשאת עריכה. השינויים נשמרים רק במכשיר הזה":"נשמר במכשיר הזה");return}
@@ -734,7 +735,55 @@ function szSync(){
   add.forEach(function(n){state.people.push({id:"p"+Math.random().toString(36).slice(2,9),name:n.slice(0,40)})});
   save();
 }
-window.__szChanged=function(){szSync();render()};
+window.__szChanged=function(){szSync();render();pubSoon()};
+/* 1891 app: each soldier's personal record for my.html (pub_me/<rid>), found by name through pub_key/<hash>.
+   Published from here because this page knows the tasks, their hours and the automatic כרמל. pub_cfg/main (private)
+   keeps the salt and what was last published, so only records that changed are written. */
+var pubDb=null,pubT=0,pubBusy=false,pubAgain=false,pubForce=/[?&]force=1/.test(location.search);
+Promise.resolve(window.parent&&window.parent.__claudeUse?window.parent.__claudeUse("db","pub"):null).catch(function(){return null}).then(function(d){pubDb=d;pubSoon()});
+function pubSoon(){clearTimeout(pubT);pubT=setTimeout(publish,2500)}
+function pubNorm(n){return String(n||"").replace(/["'׳״`\-\.]/g," ").replace(/ך/g,"כ").replace(/ם/g,"מ").replace(/ן/g,"נ").replace(/ף/g,"פ").replace(/ץ/g,"צ")
+  .split(/\s+/).filter(Boolean).map(function(t){return t.length>2?t.replace(/[הא]$/,""):t})}
+function pubHash(x){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(x)).then(function(b){return Array.from(new Uint8Array(b)).map(function(v){return v.toString(16).padStart(2,"0")}).join("")})}
+async function publish(){
+  if(!pubDb||!SZ.loaded||!SZ.boardReady||readOnly||!SZ.cfg||!window.crypto||!crypto.subtle)return;
+  if(pubBusy){pubAgain=true;return}
+  pubBusy=true;
+  try{
+    var cref=pubDb.doc("cfg/main"),cs=await cref.get(),c=cs.exists?cs.data():{};
+    var salt=c.salt||Array.from(crypto.getRandomValues(new Uint8Array(16))).map(function(v){return v.toString(16).padStart(2,"0")}).join("");
+    var sums=pubForce?{}:(c.sums||{}),ksums=pubForce?{}:(c.ksums||{}),nsums={},nks={};
+    var m=byPerson(),pid={},cut=dayNum(todayStr())-1;
+    state.people.forEach(function(p){pid[szNm(p.name)]=p.id});
+    var recs={},keys={};
+    for(var n in SZ.by){
+      if(!n)continue;
+      var rid=(await pubHash(salt+"|"+n)).slice(0,24);
+      var tasks=(m[pid[n]]||[]).filter(function(iv){return dayNum(iv.date)>=cut}).sort(function(a,b){return a.s-b.s})
+        .map(function(iv){return {d:iv.date,h:iv.h,len:iv.len,t:iv.task.name,rest:iv.rest?1:0}});
+      var marks={},src=SZ.by[n];for(var d in src)if(src[d]!=="בסיס")marks[d]=src[d];
+      recs[rid]={name:n,team:SZ.team[n]||"",start:SZ.cfg.start,end:SZ.cfg.end,marks:marks,tasks:tasks};
+      var tk=pubNorm(n);
+      for(var i=0;i<tk.length;i++)for(var j=i+1;j<tk.length;j++){
+        var k=await pubHash("1891|"+tk[i]+"|"+tk[j]);
+        (keys[k]=keys[k]||[]);if(!keys[k].some(function(x){return x.rid===rid}))keys[k].push({rid:rid,name:n,team:SZ.team[n]||""});
+      }
+    }
+    var ops=[],now=Date.now();
+    for(var r in recs){var h=JSON.stringify(recs[r]);nsums[r]=h.length+":"+(await pubHash(h)).slice(0,16);
+      if(sums[r]!==nsums[r])(function(r){ops.push(function(){return pubDb.doc("me/"+r).set(Object.assign({updated:now},recs[r]))})})(r)}
+    for(r in sums)if(!recs[r])(function(r){ops.push(function(){return pubDb.doc("me/"+r).delete()})})(r);
+    for(var k2 in keys){var kh=JSON.stringify(keys[k2]);nks[k2]=(await pubHash(kh)).slice(0,16);
+      if(ksums[k2]!==nks[k2])(function(k2){ops.push(function(){return pubDb.doc("key/"+k2).set({c:keys[k2]})})})(k2)}
+    for(k2 in ksums)if(!keys[k2])(function(k2){ops.push(function(){return pubDb.doc("key/"+k2).delete()})})(k2);
+    for(var q=0;q<ops.length;q+=20)await Promise.all(ops.slice(q,q+20).map(function(f){return f()}));
+    if(ops.length||!cs.exists||pubForce)await cref.set({salt:salt,sums:nsums,ksums:nks,at:now,count:Object.keys(recs).length});
+    pubForce=false;
+  }catch(e){console.warn("publish failed",e&&e.message)}
+  pubBusy=false;
+  if(pubAgain){pubAgain=false;pubSoon()}
+}
+
 function init(){
   try{var raw=localStorage.getItem(LS);if(raw)state=norm(JSON.parse(raw))}catch(_){}
   render();
@@ -751,7 +800,7 @@ function init(){
         var remote=norm(JSON.parse(JSON.stringify(snap.data())));
         if(JSON.stringify(remote)!==JSON.stringify(state)){state=remote;try{localStorage.setItem(LS,JSON.stringify(state))}catch(_){}render()}
       }
-      if(!snap.metadata.fromCache){setStatus("נשמר");if(!SZ.boardReady){SZ.boardReady=true;szSync()}}
+      if(!snap.metadata.fromCache){setStatus("נשמר");if(!SZ.boardReady){SZ.boardReady=true;szSync()}pubSoon();}
     },function(){clearTimeout(slow);docRef=null;setStatus("נשמר במכשיר הזה")});
   });
 }
