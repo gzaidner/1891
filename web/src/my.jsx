@@ -11,7 +11,7 @@ document.documentElement.dir = 'rtl';
 document.documentElement.lang = 'he';
 
 const LS = 'my1891';
-const CONTACT = 'גיא זיידנר'; // who soldiers turn to with a question or a correction
+const CONTACT = 'רון שפירא'; // who soldiers turn to with a question or a correction
 const DN = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 // the same normalization as board.html's pubNorm, so typed names meet the published keys
 const norm = n => String(n || '').replace(/["'׳״`\-.]/g, ' ').replace(/ך/g, 'כ').replace(/ם/g, 'מ').replace(/ן/g, 'נ').replace(/ף/g, 'פ').replace(/ץ/g, 'צ')
