@@ -1,5 +1,7 @@
 <!doctype html><html><head>
 <meta name="robots" content="noindex, nofollow">
+<script>/* 1891 app: serve claude.use() from the app's Firebase (see web/src/embed.js) */
+window.claude={use:function(n){try{return window.parent&&window.parent!==window&&window.parent.__claudeUse?window.parent.__claudeUse(n,"tasks"):Promise.resolve(null)}catch(e){return Promise.resolve(null)}}};</script>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!DOCTYPE html>
 <html lang="he"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -197,7 +199,23 @@ const P={on:9,off:5,coh:7,rest:16,shift:'auto',h0:6,sw:9,mode:'pool'};
 const EX={n:'יזומות ובלת״מים',d:4,c:'#a3238f'};P.ex=0;P.stb=0;
 let tasks=base;
 try{let s=JSON.parse(localStorage.getItem('manning8')||'null');if(!s){s=JSON.parse(localStorage.getItem('manning7')||'null');if(s&&s.d)s.d[3]=4}if(s){Object.assign(P,s.P||{});(s.d||[]).forEach((v,i)=>{if(base[i])base[i].d=v});if(s.x!=null)EX.d=s.x}}catch(e){}
-const save=()=>{try{localStorage.setItem('manning8',JSON.stringify({P,d:base.map(t=>t.d),x:EX.d}))}catch(e){}};
+/* 1891 app: the settings are shared through the app's database (plan/main); the browser keeps a copy */
+const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((r,x)=>(r[x]=v[x],r),{}):v);
+const snapS=()=>canon({P,d:base.map(t=>t.d),x:EX.d});
+let shared=null,ready=false,lastShared=null,saveT=0;
+const save=()=>{const v=snapS();try{localStorage.setItem('manning8',v)}catch(e){}
+  if(!shared||!ready||v===lastShared)return;clearTimeout(saveT);
+  saveT=setTimeout(()=>{const w=snapS();if(w===lastShared)return;lastShared=w;shared.set(JSON.parse(w)).catch(()=>{lastShared=null})},600)};
+const applyShared=o=>{if(!o||!o.P)return false;Object.assign(P,o.P);(o.d||[]).forEach((v,i)=>{if(base[i])base[i].d=v});if(o.x!=null)EX.d=o.x;return true};
+Promise.resolve(window.claude&&window.claude.use?window.claude.use('db'):null).catch(()=>null).then(db=>{
+  if(!db)return;shared=db.doc('plan/main');
+  shared.onSnapshot(sn=>{
+    if(sn.metadata.hasPendingWrites)return;
+    const o=sn.exists?sn.data():null;
+    if(o){const v=canon(o);lastShared=v;ready=true;if(v!==snapS()&&applyShared(JSON.parse(v)))run();}
+    else if(!sn.metadata.fromCache&&!ready){ready=true;save();}
+  },()=>{shared=null});
+});
 const mod=(a,b)=>((a%b)+b)%b;
 const T=()=>P.on+P.off;
 const split=d=>{const a=[0,0,0];for(let i=0;i<d;i++)a[i%3]++;return a};
