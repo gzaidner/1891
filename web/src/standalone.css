@@ -13,3 +13,13 @@
 .sa-views button.on { color: var(--navy); border-bottom-color: var(--navy); }
 .sa-frame { flex: 1; width: 100%; border: 0; display: block; background: #fff; }
 @media (max-width: 600px) { .sa-email { display: none; } }
+.adm { height: auto; min-height: 100dvh; }
+.adm-main { max-width: 1000px; margin: 0 auto; padding: 16px; width: 100%; }
+.adm-main h1 { margin: 4px 0 14px; }
+.adm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.adm-stats div { background: #fff; border: 1px solid #dde3ec; border-radius: 12px; padding: 12px 14px; }
+.adm-stats b { display: block; font-size: 32px; line-height: 1.1; color: var(--navy); }
+.adm-stats span { color: #5b6676; font-size: 14px; }
+.adm-q { max-width: 200px; }
+.adm-data { margin: 0; padding-inline-start: 18px; line-height: 1.9; }
+.btn.danger { background: #b3261e; color: #fff; border-color: #b3261e; }

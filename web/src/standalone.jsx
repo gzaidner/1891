@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { configured, watchUser, signIn, signInEmail, signUpEmail, resendVerification, resetPassword, reloadUser, signOut, checkAccess, readAccess } from './fb.js';
 import { installBridge, importDocs } from './embed.js';
+import { getFs, currentEmail, writeAccess } from './fb.js';
+import { doc, setDoc, getDocs, getDoc, collection } from 'firebase/firestore';
 import './styles.css';
 import './standalone.css';
 
@@ -16,10 +18,19 @@ const SITES = [
   ['./shifts.html', 'משמרות'],
   ['./', 'דוחות כ"א יומיים'],
 ];
+const PAGE_ID = document.body.dataset.page;
 const PAGE = {
   shavtzak: { title: 'שבצק בית / בסיס', ns: ['sz'], views: [['./pages/shavtzak.html', 'שבצק']] },
   shifts: { title: 'משמרות', ns: ['board'], views: [['./pages/board.html', 'לוח שיבוצים'], ['./pages/tasks.html', 'מערך משימות 24/7']] },
-}[document.body.dataset.page];
+  admin: { title: 'ניהול', ns: [], views: [] },
+}[PAGE_ID];
+
+// who opened which page, and when: visits/<email> (the דוחות app itself does not record)
+function recordVisit() {
+  const e = currentEmail();
+  if (!e || !getFs()) return;
+  setDoc(doc(getFs(), 'visits', e), { email: e, last: Date.now(), ['p_' + PAGE_ID]: Date.now() }, { merge: true }).catch(() => {});
+}
 
 const ERR = {
   'auth/invalid-credential': 'מייל או סיסמה שגויים.',
@@ -59,7 +70,11 @@ function Gate() {
   const run = fn => async () => { setBusy(true); setErr(''); setNote(''); try { await fn(); } catch (e) { setErr(msg(e)); } setBusy(false); };
 
   if (st.phase === 'loading') return <div className="loading">טוען…</div>;
-  if (st.phase === 'ok') return <Shell user={st.user} admin={st.admin} />;
+  if (st.phase === 'ok') {
+    if (PAGE_ID === 'admin') return st.admin ? <Admin user={st.user} /> : (
+      <div className="gate"><div className="gate-card"><h1>ניהול</h1><p className="alert warn">הדף הזה למנהלים בלבד.</p><a className="btn" href="./shavtzak.html">לשבצק</a></div></div>);
+    return <Shell user={st.user} admin={st.admin} />;
+  }
   return (
     <div className="gate">
       <div className="gate-card">
@@ -111,11 +126,26 @@ function Gate() {
   );
 }
 
+function TopBar({ user, admin, children }) {
+  return (
+    <header className="sa-top">
+      <span className="logo">1891</span>
+      <nav className="sa-sites">
+        {[...SITES, ...(admin ? [['./admin.html', 'ניהול']] : [])].map(([href, label]) => <a key={href} href={href} className={href === './' + PAGE_ID + '.html' ? 'on' : ''}>{label}</a>)}
+      </nav>
+      <span className="sa-grow" />
+      {children}
+      <span dir="ltr" className="sa-email">{user.email}</span>
+      <button className="sa-btn" onClick={signOut}>יציאה</button>
+    </header>
+  );
+}
+
 function Shell({ user, admin }) {
+  useEffect(recordVisit, []);
   const [view, setView] = useState(0);
   const [toast, setToast] = useState('');
   const file = useRef(null);
-  const here = SITES.find(([, l]) => l === PAGE.title || PAGE.title.startsWith(l))?.[0];
   const onFile = async e => {
     const f = e.target.files && e.target.files[0];
     e.target.value = '';
@@ -130,25 +160,148 @@ function Shell({ user, admin }) {
   };
   return (
     <div className="sa">
-      <header className="sa-top">
-        <span className="logo">1891</span>
-        <nav className="sa-sites">
-          {SITES.map(([href, label]) => <a key={href} href={href} className={href === here ? 'on' : ''}>{label}</a>)}
-        </nav>
-        <span className="sa-grow" />
+      <TopBar user={user} admin={admin}>
         {admin && <>
           <input ref={file} type="file" accept=".json,application/json" hidden onChange={onFile} />
           <button className="sa-btn" title="ייבוא חד-פעמי של הנתונים שיוצאו מ-Claude" onClick={() => file.current && file.current.click()}>ייבוא מ-Claude</button>
         </>}
-        <span dir="ltr" className="sa-email">{user.email}</span>
-        <button className="sa-btn" onClick={signOut}>יציאה</button>
-      </header>
+      </TopBar>
       {PAGE.views.length > 1 && (
         <nav className="sa-views" role="tablist">
           {PAGE.views.map(([, label], i) => <button key={i} role="tab" aria-selected={view === i} className={view === i ? 'on' : ''} onClick={() => setView(i)}>{label}</button>)}
         </nav>
       )}
       <iframe key={view} className="sa-frame" title={PAGE.views[view][1]} src={PAGE.views[view][0]} />
+      {toast && <div className="toast" role="status">{toast}</div>}
+    </div>
+  );
+}
+
+
+// ---------- admin page: who may enter, who has been in, what data is there ----------
+const PROJECT = 'project-1334273234732730828';
+const norm = e => String(e || '').trim().toLowerCase();
+const valid = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const when = t => (t ? new Date(t).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const PAGES_SEEN = [['p_shavtzak', 'שבצק'], ['p_shifts', 'משמרות'], ['p_admin', 'ניהול']];
+
+function Admin({ user }) {
+  useEffect(recordVisit, []);
+  const [acc, setAcc] = useState(null);
+  const [visits, setVisits] = useState({});
+  const [data, setData] = useState(null);
+  const [email, setEmail] = useState('');
+  const [asAdmin, setAsAdmin] = useState(false);
+  const [q, setQ] = useState('');
+  const [toast, setToast] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const say = m => { setToast(m); setTimeout(() => setToast(''), 3000); };
+  const load = async () => {
+    const fs = getFs();
+    try {
+      const a = (await getDoc(doc(fs, 'access/main'))).data() || {};
+      setAcc({ admins: a.admins || [], users: a.users || [] });
+    } catch (e) { say('טעינת הרשימה נכשלה: ' + e.message); }
+    try { const v = {}; (await getDocs(collection(fs, 'visits'))).forEach(d => { v[d.id] = d.data(); }); setVisits(v); } catch { /* none yet */ }
+    try {
+      const sz = await getDocs(collection(fs, 'sz_soldiers'));
+      const br = await getDoc(doc(fs, 'board_roster/main'));
+      const tp = await getDoc(doc(fs, 'tasks_plan/main'));
+      setData({ soldiers: sz.size, board: br.exists() ? (br.data().people || []).length : 0, tasks: tp.exists() });
+    } catch { setData({ soldiers: '?', board: '?', tasks: false }); }
+  };
+  useEffect(() => { load(); }, []);
+
+  const save = async next => {
+    try { await writeAccess(next); setAcc(next); say('נשמר'); }
+    catch (e) { say('השמירה נכשלה: ' + e.message); }
+  };
+  const add = () => {
+    const e = norm(email);
+    if (!valid(e)) { say('כתובת מייל לא תקינה'); return; }
+    const users = acc.users.filter(x => x !== e), admins = acc.admins.filter(x => x !== e);
+    save(asAdmin ? { users, admins: [...admins, e] } : { admins, users: [...users, e] });
+    setEmail(''); setAsAdmin(false);
+  };
+  const setRole = (e, adm) => {
+    const users = acc.users.filter(x => x !== e), admins = acc.admins.filter(x => x !== e);
+    save(adm ? { users, admins: [...admins, e] } : { admins, users: [...users, e] });
+  };
+  const remove = e => {
+    if (confirm !== e) { setConfirm(e); setTimeout(() => setConfirm(c => (c === e ? '' : c)), 4000); return; }
+    setConfirm('');
+    save({ admins: acc.admins.filter(x => x !== e), users: acc.users.filter(x => x !== e) });
+  };
+
+  if (!acc) return <div className="sa"><TopBar user={user} admin /><div className="loading">טוען…</div></div>;
+  const me = currentEmail();
+  const rows = [...acc.admins.map(e => [e, true]), ...acc.users.map(e => [e, false])].filter(([e]) => !q || e.includes(norm(q)));
+  const listed = new Set([...acc.admins, ...acc.users]);
+  const entered = [...listed].filter(e => visits[e]).length;
+  const strangers = Object.keys(visits).filter(e => !listed.has(e));
+
+  return (
+    <div className="sa adm">
+      <TopBar user={user} admin />
+      <main className="adm-main">
+        <h1>ניהול</h1>
+        <div className="adm-stats">
+          <div><b>{listed.size}</b><span>מורשים לאתר</span></div>
+          <div><b>{acc.admins.length}</b><span>מנהלים</span></div>
+          <div><b>{acc.users.length}</b><span>משתמשים</span></div>
+          <div><b>{entered}</b><span>נכנסו לשבצק / משמרות</span></div>
+        </div>
+
+        <section className="panel">
+          <div className="panel-h"><h2>הוספת מורשה</h2></div>
+          <div className="add-user">
+            <input type="email" dir="ltr" placeholder="name@example.com" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} />
+            <label className="small"><input type="checkbox" checked={asAdmin} onChange={e => setAsAdmin(e.target.checked)} /> מנהל</label>
+            <button className="btn primary" onClick={add}>הוספה</button>
+          </div>
+          <p className="muted small">אחרי ההוספה שלחו לו את הקישור. עם Gmail נכנסים בכפתור Google; עם כל מייל אחר נרשמים עם סיסמה ומאמתים בקישור שנשלח למייל. הגישה היא לשלושת הדפים, כולל הדוחות.</p>
+        </section>
+
+        <section className="panel">
+          <div className="panel-h"><h2>מורשים ({listed.size})</h2>
+            <input className="adm-q" type="search" placeholder="חיפוש מייל" value={q} onChange={e => setQ(e.target.value)} /></div>
+          <div className="table-wrap"><table className="tbl">
+            <thead><tr><th>מייל</th><th>תפקיד</th><th>כניסה אחרונה</th><th>דפים</th><th></th></tr></thead>
+            <tbody>
+              {rows.length === 0 && <tr><td colSpan={5} className="muted">אין תוצאות.</td></tr>}
+              {rows.map(([e, adm]) => {
+                const v = visits[e];
+                return (
+                  <tr key={e}>
+                    <td dir="ltr" style={{ textAlign: 'right' }}>{e}{e === me ? ' (את/ה)' : ''}</td>
+                    <td>{e === me ? (adm ? 'מנהל' : 'משתמש') : (
+                      <select value={adm ? 'a' : 'u'} onChange={ev => setRole(e, ev.target.value === 'a')}><option value="u">משתמש</option><option value="a">מנהל</option></select>)}</td>
+                    <td>{v ? when(v.last) : <span className="muted">עוד לא נכנס</span>}</td>
+                    <td className="small">{v ? PAGES_SEEN.filter(([k]) => v[k]).map(([, l]) => l).join(', ') : ''}</td>
+                    <td>{e !== me && <button className={'btn small' + (confirm === e ? ' danger' : '')} onClick={() => remove(e)}>{confirm === e ? 'לחצו שוב להסרה' : 'הסרה'}</button>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table></div>
+          {strangers.length > 0 && <p className="small muted">נכנסו בעבר אבל כבר לא ברשימה: <span dir="ltr">{strangers.join(', ')}</span></p>}
+        </section>
+
+        <section className="panel">
+          <div className="panel-h"><h2>נתונים</h2></div>
+          <ul className="adm-data">
+            <li>שבצק: <b>{data ? data.soldiers : '…'}</b> חיילים</li>
+            <li>לוח שיבוצים: <b>{data ? data.board : '…'}</b> אנשים ברשימה</li>
+            <li>מערך משימות 24/7: {data ? (data.tasks ? 'יש הגדרות שמורות' : 'עוד לא נשמרו הגדרות') : '…'}</li>
+          </ul>
+        </section>
+
+        <section className="panel">
+          <div className="panel-h"><h2>כל החשבונות שנרשמו</h2></div>
+          <p className="muted small">מי שנרשם אבל לא נמצא ברשימת המורשים לא מופיע כאן: את כל החשבונות שנוצרו (כולל מי שניסה להיכנס בלי הרשאה) רואים רק במסוף של Firebase. הכניסות לדף הדוחות עצמו לא נרשמות כאן.</p>
+          <a className="btn" href={`https://console.firebase.google.com/project/${PROJECT}/authentication/users`} target="_blank" rel="noreferrer">פתיחה במסוף Firebase</a>
+        </section>
+      </main>
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

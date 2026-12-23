@@ -9,6 +9,6 @@ export default defineConfig({
   build: {
     outDir: '../dist', emptyOutDir: true, chunkSizeWarningLimit: 2000,
     // three pages: the דוחות כ"א app (index.html), the שבצק and the משמרות
-    rollupOptions: { input: { main: resolve(root, 'index.html'), shavtzak: resolve(root, 'shavtzak.html'), shifts: resolve(root, 'shifts.html') } },
+    rollupOptions: { input: { main: resolve(root, 'index.html'), shavtzak: resolve(root, 'shavtzak.html'), shifts: resolve(root, 'shifts.html'), admin: resolve(root, 'admin.html') } },
   },
 });
