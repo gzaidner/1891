@@ -11,6 +11,7 @@ document.documentElement.dir = 'rtl';
 document.documentElement.lang = 'he';
 
 const LS = 'my1891';
+const CONTACT = 'גיא זיידנר'; // who soldiers turn to with a question or a correction
 const DN = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 // the same normalization as board.html's pubNorm, so typed names meet the published keys
 const norm = n => String(n || '').replace(/["'׳״`\-.]/g, ' ').replace(/ך/g, 'כ').replace(/ם/g, 'מ').replace(/ן/g, 'נ').replace(/ף/g, 'פ').replace(/ץ/g, 'צ')
@@ -59,10 +60,13 @@ function Find({ onFound }) {
         if (s.exists()) (s.data().c || []).forEach(x => found.set(x.rid, x));
       }
       const list = [...found.values()];
-      if (!list.length) setErr('לא מצאנו את השם הזה ברשימה. בדקו את האיות, או פנו למ"פ/לשליש.');
+      if (!list.length) {
+        const info = await getDoc(doc(getFs(), 'pub_me', '_info'));
+        setErr(info.exists() ? `לא מצאנו את השם הזה ברשימה. בדקו את האיות, או פנו ל${CONTACT}.` : `הלוחות האישיים עוד לא פורסמו. פנו ל${CONTACT}.`);
+      }
       else if (list.length === 1) onFound(list[0].rid);
       else setChoice(list);
-    } catch { setErr('אין חיבור כרגע. נסו שוב בעוד רגע.'); }
+    } catch { setErr(`אין חיבור כרגע. נסו שוב בעוד רגע, ואם זה חוזר פנו ל${CONTACT}.`); }
     setBusy(false);
   };
   return (
@@ -129,6 +133,7 @@ function Mine({ rid, onReset }) {
 
     <p className="foot">עודכן {r.updated ? new Date(r.updated).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
       · <button className="link" onClick={onReset}>זה לא אני</button></p>
+    <p className="foot">משהו לא נכון? פנו ל{CONTACT}.</p>
   </>);
 }
 

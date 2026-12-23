@@ -777,7 +777,10 @@ async function publish(){
       if(ksums[k2]!==nks[k2])(function(k2){ops.push(function(){return pubDb.doc("key/"+k2).set({c:keys[k2]})})})(k2)}
     for(k2 in ksums)if(!keys[k2])(function(k2){ops.push(function(){return pubDb.doc("key/"+k2).delete()})})(k2);
     for(var q=0;q<ops.length;q+=20)await Promise.all(ops.slice(q,q+20).map(function(f){return f()}));
-    if(ops.length||!cs.exists||pubForce)await cref.set({salt:salt,sums:nsums,ksums:nks,at:now,count:Object.keys(recs).length});
+    if(ops.length||!cs.exists||pubForce){
+      await cref.set({salt:salt,sums:nsums,ksums:nks,at:now,count:Object.keys(recs).length});
+      await pubDb.doc("me/_info").set({at:now,count:Object.keys(recs).length}); /* lets my.html tell "not published yet" from "name not found" */
+    }
     pubForce=false;
   }catch(e){console.warn("publish failed",e&&e.message)}
   pubBusy=false;
