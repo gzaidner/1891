@@ -138,6 +138,7 @@ td.selc .c{box-shadow:inset 0 0 0 2px var(--ink)}
     <button id="undo" disabled>ביטול פעולה</button>
     <button id="add" class="pri">+ הוספת חייל</button>
     <button id="cfg">טווח תאריכים</button>
+    <button id="past" hidden>הצגת ימים שעברו</button>
   </div>
   <div class="ro" id="ro">יש לך הרשאת צפייה בלבד. כדי לערוך, בקש מהבעלים הרשאת עריכה.</div>
   <section id="vBoard">
@@ -162,17 +163,22 @@ const add=(s,n)=>F(P(s)+n*864e5);
 const dm=s=>{const d=new Date(P(s));return d.getUTCDate()+'/'+(d.getUTCMonth()+1)};
 const dow=s=>new Date(P(s)).getUTCDay();
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jerusalem'});
-let db=null,user=null,canWrite=true,cfg=null,sol=[],logs=[],days=[],sel=null,brush='בית',q='',undo=[],names={};
+let db=null,user=null,canWrite=true,cfg=null,sol=[],logs=[],days=[],allDays=[],showPast=false,sel=null,brush='בית',q='',undo=[],names={};
 let paint=null;
 const st=(s,d)=>(s.marks&&s.marks[d])||'בסיס';
-function setDays(){days=[];if(!cfg)return;let d=cfg.start;let g=0;while(d<=cfg.end&&g++<400){days.push(d);d=add(d,1)}
-  if(!sel||!days.includes(sel)){const t=today();sel=days.includes(t)?t:days[0]}}
+/* the board starts from today (days that passed are hidden unless asked for); counts cover the whole period */
+function setDays(){days=[];allDays=[];if(!cfg)return;let d=cfg.start;let g=0;while(d<=cfg.end&&g++<400){allDays.push(d);d=add(d,1)}
+  const t=today(),from=showPast||!allDays.length?cfg.start:(t<cfg.start?cfg.start:t>cfg.end?allDays[allDays.length-1]:t);
+  days=allDays.filter(x=>x>=from);
+  const past=allDays.length-days.length,pb=document.getElementById('past');
+  if(pb){pb.hidden=!past&&!showPast;pb.textContent=showPast?'הסתרת ימים שעברו':`הצגת ${past} ימים שעברו`}
+  if(!sel||!days.includes(sel)){sel=days.includes(t)?t:days[0]}}
 function ranges(ds){ds=[...ds].sort();const out=[];let a=null,b=null;for(const d of ds){if(b&&add(b,1)===d)b=d;else{if(a)out.push([a,b]);a=b=d}}if(a)out.push([a,b]);return out.map(([x,y])=>x===y?dm(x):dm(x)+'–'+dm(y)).join(', ')}
 function renderTop(){
   $('range').textContent=cfg?`${dm(cfg.start)}/${cfg.start.slice(0,4)} – ${dm(cfg.end)}/${cfg.end.slice(0,4)} · ${sol.length} חיילים`:'אין עדיין נתונים';
   if(!sel){return}
   $('dlabel').textContent=`${DN[dow(sel)]} ${dm(sel)}`;
-  const p=add(sel,-1),hasP=days.includes(p);
+  const p=add(sel,-1),hasP=allDays.includes(p);
   const home=sol.filter(s=>st(s,sel)==='בית'),base=sol.filter(s=>st(s,sel)==='בסיס');
   $('nb').textContent=base.length;$('nh').textContent=home.length;
   const out=hasP?home.filter(s=>st(s,p)!=='בית'):[],inn=hasP?sol.filter(s=>st(s,sel)!=='בית'&&st(s,p)==='בית'):[];
@@ -187,7 +193,7 @@ function renderBoard(){
   for(const d of days){const w=dow(d)>=5?' wk':'';h+=`<th data-d="${d}" class="${w}${d===t?' today':''}${d===sel?' sel':''}"><span class="dn">${DN[dow(d)]}</span>${dm(d)}</th>`}
   h+='</tr></thead><tbody>';
   for(const s of list){
-    const hc=days.filter(d=>st(s,d)==='בית').length;
+    const hc=allDays.filter(d=>st(s,d)==='בית').length;
     h+=`<tr><th class="nm"><button data-s="${esc(s.id)}">${esc(s.name)}${s.team?`<span class="tm">${esc(s.team)}</span>`:''}</button></th><td class="tot">${hc}</td>`;
     for(const d of days){const v=st(s,d);h+=`<td class="${dow(d)>=5?'wk':''}${d===sel?' selc':''}"><span class="c ${CLS[v]||'base'}" tabindex="0" data-s="${esc(s.id)}" data-d="${d}" aria-label="${esc(s.name)} ${dm(d)} ${v}">${v==='בסיס'?'·':esc(v)}</span></td>`}
     h+='</tr>'}
@@ -252,6 +258,7 @@ $('q').addEventListener('input',e=>{q=e.target.value.trim();renderBoard()});
 const step=n=>{const i=days.indexOf(sel)+n;if(days[i]){sel=days[i];render()}};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('tod').onclick=()=>{const t=today();if(days.includes(t)){sel=t;render()}else toast('היום מחוץ לטווח התאריכים של הלוח')};
+$('past').onclick=()=>{showPast=!showPast;setDays();render();if(!showPast)$('board').scrollLeft=0};
 const doUndo=async()=>{const p=undo.pop();$('undo').disabled=!undo.length;if(!p)return;await apply(p,'ביטול פעולה: '+describe(p,'שוחזר'),true);toast('הפעולה בוטלה')};
 $('undo').onclick=doUndo;$('tundo').onclick=()=>{$('toast').style.display='none';doUndo()};
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
@@ -263,14 +270,14 @@ function closeD(){dr.classList.remove('open');$('shade').classList.remove('open'
 $('shade').onclick=closeD;addEventListener('keydown',e=>{if(e.key==='Escape'){closeD();closeMenu()}});
 const opts=v=>ST.map(s=>`<option${s===v?' selected':''}>${s}</option>`).join('');
 function openSoldier(sid){const s=sol.find(x=>x.id===sid);if(!s)return;
-  const hc=days.filter(d=>st(s,d)==='בית');
+  const hc=allDays.filter(d=>st(s,d)==='בית');
   openD(`<h2>${esc(s.name)}</h2>
   <fieldset><legend>סימון טווח תאריכים</legend>
    <div class="two"><label>מתאריך<input type="date" id="rf" value="${sel}" min="${cfg.start}" max="${cfg.end}"></label><label>עד תאריך<input type="date" id="rt" value="${sel}" min="${cfg.start}" max="${cfg.end}"></label></div>
    <label>סטטוס<select id="rs">${opts('בית')}</select></label>
    <button class="pri" id="rgo">החל על הטווח</button></fieldset>
   <fieldset><legend>פרטים</legend><label>שם<input id="en" value="${esc(s.name)}"></label><label>צוות / סבב<input id="et" value="${esc(s.team||'')}"></label><button id="esave">שמירה</button></fieldset>
-  <fieldset><legend>סיכום</legend><div>${hc.length} ימי בית מתוך ${days.length}</div><div style="color:var(--mute)">${hc.length?esc(ranges(hc)):'אין ימי בית'}</div></fieldset>
+  <fieldset><legend>סיכום</legend><div>${hc.length} ימי בית מתוך ${allDays.length}</div><div style="color:var(--mute)">${hc.length?esc(ranges(hc)):'אין ימי בית'}</div></fieldset>
   <div class="two"><button id="cls">סגירה</button><button class="danger" id="del">מחיקת חייל</button></div>`);
   $('cls').onclick=closeD;
   $('rgo').onclick=()=>{let a=$('rf').value,b=$('rt').value,v=$('rs').value;if(!a||!b)return;if(a>b)[a,b]=[b,a];
