@@ -20,6 +20,8 @@ if (configured) {
   getRedirectResult(auth).catch(() => {});
 }
 
+export const getFs = () => fs || null;
+
 export function watchUser(fn) {
   if (!configured) { fn(null); return () => {}; }
   return onAuthStateChanged(auth, fn);

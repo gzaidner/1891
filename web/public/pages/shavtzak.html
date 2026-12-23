@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<script>/* 1891 app: serve claude.use() from the app's Firebase (see web/src/embed.js) */
+window.claude={use:function(n){try{return window.parent&&window.parent!==window&&window.parent.__claudeUse?window.parent.__claudeUse(n,"sz"):Promise.resolve(null)}catch(e){return Promise.resolve(null)}}};</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>שבצק בית / בסיס</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Assistant:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working duty board, plain and quick to read at a glance
+   IDEA: the printed roster sheet pinned in the ops room, rubber-stamped cells
+   PICTURE: the board itself, olive for base, orange for home, filling the screen
+   COLOUR and TYPE: paper white + olive field, orange accent; Rubik headings, Assistant body
+   LAYOUT: olive top band with today's numbers, toolbar, full-width board, side drawer for a soldier */
+:root{color-scheme:light dark;
+--bg:light-dark(#f5f4ee,#12140e);--panel:light-dark(#ffffff,#1b1e16);--ink:light-dark(#1d2116,#ecefe4);--mute:light-dark(#646a58,#a3aa94);
+--line:light-dark(#dcdccf,#30352a);--olive:#4f6630;--oliveD:light-dark(#3c4f23,#a9c47f);
+--base:light-dark(#e3ebd3,#26331a);--baseInk:light-dark(#3c4f23,#b9d391);
+--home:light-dark(#f3872a,#e07a1f);--homeInk:#fff;--test:light-dark(#f7d94a,#c9a915);--testInk:#3a3000;
+--wk:light-dark(#efeee4,#181b13);--focus:#2f6fd6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Assistant,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,Assistant,sans-serif;margin:0;line-height:1.1}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;min-height:44px;padding:0 14px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,.c:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
+input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:0 10px}
+.top{background:var(--olive);color:#f4f6ec;padding:18px max(3vw,14px) 20px}
+.top .row{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:flex-end;justify-content:space-between;max-width:1600px;margin:auto}
+.top h1{font-size:clamp(30px,4vw,44px);font-weight:800}
+.top small{display:block;opacity:.85;font-size:15px;margin-top:4px}
+.day{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.day button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff;min-width:44px}
+.day .d{font:700 20px Rubik;min-width:9em;text-align:center}
+.nums{display:flex;gap:10px}
+.num{background:rgba(0,0,0,.18);border-radius:12px;padding:8px 16px;text-align:center}
+.num b{display:block;font:800 clamp(28px,4vw,40px)/1 Rubik}
+.num.h b{color:#ffb36b}
+.moves{max-width:1600px;margin:14px auto 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mv{background:rgba(0,0,0,.15);border-radius:12px;padding:10px 14px;font-size:15px}
+.mv h3{font-size:14px;font-weight:600;opacity:.85;margin-bottom:4px}
+.mv p{margin:0;font-weight:700}
+.wrap{max-width:1600px;margin:auto;padding:14px max(3vw,14px) 40px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.brush{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+.brush button{border:0;border-radius:0;min-width:72px;display:flex;gap:8px;align-items:center}
+.brush button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sw{width:16px;height:16px;border-radius:4px;display:inline-block}
+.sw.base{background:var(--base);border:1px solid var(--baseInk)}.sw.home{background:var(--home)}.sw.test{background:var(--test)}
+.grow{flex:1}
+.legend{display:flex;gap:14px;align-items:center;font-weight:600;font-size:15px}.legend span{display:flex;gap:6px;align-items:center}
+.c{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.c.press{animation:pr .5s linear forwards}@keyframes pr{to{box-shadow:inset 0 0 0 3px var(--ink)}}
+td.mc{position:relative}
+.menu{position:absolute;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.3);padding:8px;display:none;width:200px}
+.menu.open{display:grid;gap:6px}
+.menu h3{font:600 14px Assistant;color:var(--mute);padding:2px 6px 4px}
+.menu button{display:flex;gap:10px;align-items:center;justify-content:flex-start;min-height:48px;font-size:17px}
+.menu button.cur{outline:2px solid var(--ink)}
+.menu .x{justify-content:center;color:var(--mute);font-weight:400;min-height:40px}
+.tabs{display:flex;gap:6px}
+.tabs button[aria-selected=true]{background:var(--olive);color:#fff;border-color:var(--olive)}
+.ro{background:var(--test);color:var(--testInk);padding:8px 12px;border-radius:10px;font-weight:600;display:none}
+.board{overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);max-height:calc(100vh - 120px)}
+table.g{border-collapse:separate;border-spacing:0;font-size:14px;user-select:none}
+.g th,.g td{border-bottom:1px solid var(--line);padding:0;text-align:center;white-space:nowrap}
+.g thead th{position:sticky;top:0;background:var(--panel);z-index:2;font-weight:600;padding:6px 2px;min-width:44px;cursor:pointer}
+.g thead th .dn{display:block;font-size:12px;color:var(--mute)}
+.g thead th.wk,.g td.wk{background:var(--wk)}
+.g thead th.today{box-shadow:inset 0 -3px var(--home)}
+.g thead th.sel{background:var(--ink);color:var(--bg)}.g thead th.sel .dn{color:var(--bg)}
+.g .nm{position:sticky;inset-inline-start:0;background:var(--panel);z-index:1;text-align:start;padding:0 10px;width:130px;min-width:130px;max-width:130px;border-inline-end:1px solid var(--line)}
+.g thead .nm{z-index:3}
+.g .nm button{border:0;background:none;min-height:38px;padding:0;font-weight:700;text-align:start;width:100%;overflow:hidden;text-overflow:ellipsis}
+.g .nm .tm{font-size:12px;color:var(--mute);font-weight:400;margin-inline-start:6px}
+.g .tot{position:sticky;inset-inline-start:130px;background:var(--panel);z-index:1;min-width:48px;font-weight:700;color:var(--home);border-inline-end:1px solid var(--line)}
+.c{display:block;width:44px;height:38px;line-height:38px;cursor:pointer;font-weight:700;font-size:13px;border-inline-start:1px solid var(--bg)}
+.c.base{background:var(--base);color:transparent}
+.c.home{background:var(--home);color:var(--homeInk)}
+.c.test{background:var(--test);color:var(--testInk)}
+td.selc .c{box-shadow:inset 0 0 0 2px var(--ink)}
+.g tfoot td{position:sticky;bottom:0;background:var(--panel);font-weight:700;padding:6px 0;border-top:2px solid var(--line)}
+.g tfoot .bs{color:var(--oliveD)}.g tfoot .hm{color:var(--home)}
+.hint{color:var(--mute);font-size:14px;margin:8px 2px 0}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+.drawer{position:fixed;inset-block:0;inset-inline-end:0;width:min(400px,100vw);background:var(--panel);border-inline-start:1px solid var(--line);box-shadow:0 0 40px rgba(0,0,0,.25);padding:20px;overflow:auto;z-index:20;transform:translateX(-110%);transition:transform .2s}
+.drawer.open{transform:none}
+@media(prefers-reduced-motion:reduce){.drawer{transition:none}}
+.drawer h2{font-size:26px;margin-bottom:14px}
+.drawer fieldset{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 14px;display:grid;gap:10px}
+.drawer legend{font-weight:700;padding:0 6px}
+.drawer label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pri{background:var(--olive);color:#fff;border-color:var(--olive)}
+.danger{color:#b3261e;border-color:#e3b3ae}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:19;display:none}.shade.open{display:block}
+.log{list-style:none;margin:0;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.log li{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.log li:last-child{border:0}.log .w{color:var(--mute);font-size:14px;white-space:nowrap}
+.toast{position:fixed;bottom:18px;inset-inline-start:50%;transform:translateX(50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:30}
+.toast button{min-height:36px;background:transparent;color:inherit;border-color:currentColor}
+.summ{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+@media(max-width:700px){.moves{grid-template-columns:1fr}.g .nm{width:96px;min-width:96px;max-width:96px}.g .tot{inset-inline-start:96px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <div><h1>שבצק בית / בסיס</h1><small id="range">טוען…</small></div>
+    <div class="day">
+      <button id="prev" aria-label="יום קודם">→</button>
+      <div class="d" id="dlabel">—</div>
+      <button id="next" aria-label="יום הבא">←</button>
+      <button id="tod">היום</button>
+    </div>
+    <div class="nums"><div class="num"><b id="nb">–</b>בבסיס</div><div class="num h"><b id="nh">–</b>בבית</div></div>
+  </div>
+  <div class="moves">
+    <div class="mv"><h3>יוצאים הביתה</h3><p id="mOut">—</p></div>
+    <div class="mv"><h3>חוזרים לבסיס</h3><p id="mIn">—</p></div>
+    <div class="mv"><h3>בבית</h3><p id="mHome">—</p></div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="bar">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="board">לוח</button>
+      <button role="tab" aria-selected="false" data-tab="log">יומן שינויים</button>
+    </div>
+    <div class="legend"><span><i class="sw home"></i>בית</span><span><i class="sw base"></i>בסיס</span><span><i class="sw test"></i>מבחן</span></div>
+    <input id="q" type="search" placeholder="חיפוש שם…" aria-label="חיפוש שם" style="width:150px">
+    <span class="grow"></span>
+    <button id="undo" disabled>ביטול פעולה</button>
+    <button id="add" class="pri">+ הוספת חייל</button>
+    <button id="cfg">טווח תאריכים</button>
+  </div>
+  <div class="ro" id="ro">יש לך הרשאת צפייה בלבד. כדי לערוך, בקש מהבעלים הרשאת עריכה.</div>
+  <section id="vBoard">
+    <div class="board" id="board"><div class="empty">טוען את הלוח…</div></div>
+    <p class="hint">כדי לשנות מצב: לחיצה ארוכה על משבצת פותחת בחירה בין בסיס / בית / מבחן. לחיצה רגילה לא משנה כלום. לחיצה על שם חייל פותחת עריכה וסימון טווח תאריכים.</p>
+  </section>
+  <section id="vLog" hidden><ul class="log" id="log"></ul></section>
+</main>
+<div class="shade" id="shade"></div>
+<aside class="drawer" id="drawer" aria-hidden="true"></aside>
+<div class="menu" id="menu" role="menu"></div>
+<div class="toast" id="toast"><span id="tmsg"></span><button id="tundo">בטל</button></div>
+<script>
+{
+const ST=['בסיס','בית','מבחן'],CLS={'בסיס':'base','בית':'home','מבחן':'test'};
+const DN=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)};
+const F=t=>new Date(t).toISOString().slice(0,10);
+const add=(s,n)=>F(P(s)+n*864e5);
+const dm=s=>{const d=new Date(P(s));return d.getUTCDate()+'/'+(d.getUTCMonth()+1)};
+const dow=s=>new Date(P(s)).getUTCDay();
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jerusalem'});
+let db=null,user=null,canWrite=true,cfg=null,sol=[],logs=[],days=[],sel=null,brush='בית',q='',undo=[],names={};
+let paint=null;
+const st=(s,d)=>(s.marks&&s.marks[d])||'בסיס';
+function setDays(){days=[];if(!cfg)return;let d=cfg.start;let g=0;while(d<=cfg.end&&g++<400){days.push(d);d=add(d,1)}
+  if(!sel||!days.includes(sel)){const t=today();sel=days.includes(t)?t:days[0]}}
+function ranges(ds){ds=[...ds].sort();const out=[];let a=null,b=null;for(const d of ds){if(b&&add(b,1)===d)b=d;else{if(a)out.push([a,b]);a=b=d}}if(a)out.push([a,b]);return out.map(([x,y])=>x===y?dm(x):dm(x)+'–'+dm(y)).join(', ')}
+function renderTop(){
+  $('range').textContent=cfg?`${dm(cfg.start)}/${cfg.start.slice(0,4)} – ${dm(cfg.end)}/${cfg.end.slice(0,4)} · ${sol.length} חיילים`:'אין עדיין נתונים';
+  if(!sel){return}
+  $('dlabel').textContent=`${DN[dow(sel)]} ${dm(sel)}`;
+  const p=add(sel,-1),hasP=days.includes(p);
+  const home=sol.filter(s=>st(s,sel)==='בית'),base=sol.filter(s=>st(s,sel)==='בסיס');
+  $('nb').textContent=base.length;$('nh').textContent=home.length;
+  const out=hasP?home.filter(s=>st(s,p)!=='בית'):[],inn=hasP?sol.filter(s=>st(s,sel)!=='בית'&&st(s,p)==='בית'):[];
+  const L=a=>a.length?a.map(s=>s.name).join(', '):'אף אחד';
+  $('mOut').textContent=L(out);$('mIn').textContent=L(inn);$('mHome').textContent=L(home);
+}
+function renderBoard(){
+  const b=$('board');
+  if(!cfg||!sol.length){b.innerHTML='<div class="empty">אין עדיין חיילים בלוח. לחצו "הוספת חייל" כדי להתחיל.</div>';return}
+  const t=today(),list=sol.filter(s=>!q||s.name.includes(q)||(s.team||'').includes(q));
+  let h='<table class="g"><thead><tr><th class="nm">שם</th><th class="tot" title="ימי בית">בית</th>';
+  for(const d of days){const w=dow(d)>=5?' wk':'';h+=`<th data-d="${d}" class="${w}${d===t?' today':''}${d===sel?' sel':''}"><span class="dn">${DN[dow(d)]}</span>${dm(d)}</th>`}
+  h+='</tr></thead><tbody>';
+  for(const s of list){
+    const hc=days.filter(d=>st(s,d)==='בית').length;
+    h+=`<tr><th class="nm"><button data-s="${esc(s.id)}">${esc(s.name)}${s.team?`<span class="tm">${esc(s.team)}</span>`:''}</button></th><td class="tot">${hc}</td>`;
+    for(const d of days){const v=st(s,d);h+=`<td class="${dow(d)>=5?'wk':''}${d===sel?' selc':''}"><span class="c ${CLS[v]||'base'}" tabindex="0" data-s="${esc(s.id)}" data-d="${d}" aria-label="${esc(s.name)} ${dm(d)} ${v}">${v==='בסיס'?'·':esc(v)}</span></td>`}
+    h+='</tr>'}
+  h+='</tbody><tfoot><tr><td class="nm bs">בבסיס</td><td class="tot"></td>';
+  for(const d of days)h+=`<td class="bs">${sol.filter(s=>st(s,d)==='בסיס').length}</td>`;
+  h+='</tr><tr><td class="nm hm">בבית</td><td class="tot"></td>';
+  for(const d of days)h+=`<td class="hm">${sol.filter(s=>st(s,d)==='בית').length}</td>`;
+  h+='</tr></tfoot></table>';
+  if(b.contains(menu))document.body.appendChild(menu);
+  const sl=b.scrollLeft,stp=b.scrollTop;b.innerHTML=h;b.scrollLeft=sl;b.scrollTop=stp;
+  if(menuCell){const c=b.querySelector(`.c[data-s="${CSS.escape(menuCell.sid)}"][data-d="${menuCell.d}"]`);if(c)place(c);else closeMenu()}
+}
+async function renderLog(){
+  const ids=[...new Set(logs.map(l=>l.by).filter(Boolean))];
+  if(user&&ids.length){try{const ps=await user.profiles(ids);for(const i of ids)names[i]=(ps[i]&&ps[i].name)||''}catch(e){}}
+  $('log').innerHTML=logs.length?logs.map(l=>`<li><span>${esc(l.text)}</span><span class="w">${esc(names[l.by]||'מישהו')} · ${new Date(l.at).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}</span></li>`).join(''):'<li>אין עדיין שינויים.</li>';
+}
+const render=()=>{renderTop();renderBoard()};
+function toast(m,u){$('tmsg').textContent=m;$('toast').style.display='flex';$('tundo').style.display=u?'':'none';clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.display='none',5000)}
+async function log(text){if(!db)return;try{const id=user?await user.id():null;await db.collection('log').add({at:Date.now(),by:id,text})}catch(e){}}
+// apply changes: {sid:{date:value}}
+async function apply(ch,label,isUndo){
+  if(!canWrite){toast('אין הרשאת עריכה');return}
+  const prev={};
+  for(const sid in ch){const s=sol.find(x=>x.id===sid);if(!s)continue;prev[sid]={};
+    for(const d in ch[sid]){prev[sid][d]=st(s,d);s.marks={...(s.marks||{}),[d]:ch[sid][d]}}}
+  render();
+  if(!isUndo){undo.push(prev);if(undo.length>30)undo.shift();$('undo').disabled=false}
+  for(const sid in ch){try{await db.doc('soldiers/'+sid).update({marks:ch[sid]})}catch(e){toast('השמירה נכשלה, נסו שוב');if(e&&e.code==='invalid_argument')setRO()}}
+  if(label)log(label);
+}
+function setRO(){canWrite=false;$('ro').style.display='block';['add','cfg','undo'].forEach(i=>$(i).disabled=true)}
+function describe(ch,v){return Object.keys(ch).map(sid=>{const s=sol.find(x=>x.id===sid);return `${s?s.name:'?'}: ${v} · ${ranges(Object.keys(ch[sid]))}`}).join(' | ')}
+// long press -> menu
+const bd=$('board'),menu=$('menu');let lp=null,menuCell=null;
+function openMenu(c){if(!canWrite){toast('אין הרשאת עריכה');return}
+  const s=sol.find(x=>x.id===c.dataset.s);if(!s)return;const d=c.dataset.d,cur=st(s,d);menuCell={sid:s.id,d};
+  menu.innerHTML=`<h3>${esc(s.name)} · ${DN[dow(d)]} ${dm(d)}</h3>`+ST.map(v=>`<button data-v="${v}" role="menuitem" class="${v===cur?'cur':''}"><i class="sw ${CLS[v]}"></i>${v}</button>`).join('')+'<button class="x" data-v="">ביטול</button>';
+  menu.classList.add('open');place(c);
+  menu.querySelector('button').focus({preventScroll:true});if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}}
+function place(c){const td=c.parentElement;document.querySelectorAll('td.mc').forEach(x=>x.classList.remove('mc'));td.classList.add('mc');td.appendChild(menu);
+  const br=bd.getBoundingClientRect(),r=c.getBoundingClientRect(),mw=200,mh=menu.offsetHeight;
+  const lo=Math.max(br.left,0)+6,hi=Math.min(br.right,innerWidth)-mw-6;
+  const x=Math.max(lo,Math.min(hi,r.left+r.width/2-mw/2));menu.style.left=(x-r.left)+'px';menu.style.right='auto';
+  const below=r.bottom+mh+6<=Math.min(br.bottom,innerHeight),above=r.top-mh-6>=Math.max(br.top,0);
+  menu.style.top=(below||!above?r.height+4:-mh-4)+'px';
+  menu.scrollIntoView({block:'nearest',inline:'nearest'})}
+function closeMenu(){menu.classList.remove('open');menuCell=null;document.querySelectorAll('td.mc').forEach(x=>x.classList.remove('mc'));document.body.appendChild(menu)}
+menu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!menuCell)return;const v=b.dataset.v,{sid,d}=menuCell;closeMenu();
+  const s=sol.find(x=>x.id===sid);if(!v||!s||st(s,d)===v)return;const ch={[sid]:{[d]:v}},t=describe(ch,v);apply(ch,t);toast(t,true)});
+function endLP(){if(lp){clearTimeout(lp.t);lp.c.classList.remove('press');lp=null}}
+bd.addEventListener('pointerdown',e=>{const c=e.target.closest('.c');if(!c||e.button>0)return;endLP();
+  lp={c,x:e.clientX,y:e.clientY,t:setTimeout(()=>{const cc=lp.c;endLP();lp={fired:true,c:cc,t:0};openMenu(cc)},500)};c.classList.add('press')});
+bd.addEventListener('pointermove',e=>{if(lp&&!lp.fired&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>10)endLP()});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>bd.addEventListener(ev,()=>{if(lp&&!lp.fired)endLP();else if(lp)lp=null}));
+bd.addEventListener('contextmenu',e=>{const c=e.target.closest('.c');if(c){e.preventDefault();if(!menu.classList.contains('open'))openMenu(c)}});
+bd.addEventListener('keydown',e=>{const c=e.target.closest('.c');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openMenu(c)}});
+addEventListener('pointerdown',e=>{if(menu.classList.contains('open')&&!menu.contains(e.target)&&!(lp&&lp.fired))closeMenu()});
+bd.addEventListener('click',e=>{const th=e.target.closest('thead th[data-d]');if(th){sel=th.dataset.d;render();return}
+  const n=e.target.closest('.nm button');if(n)openSoldier(n.dataset.s)});
+$('q').addEventListener('input',e=>{q=e.target.value.trim();renderBoard()});
+const step=n=>{const i=days.indexOf(sel)+n;if(days[i]){sel=days[i];render()}};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('tod').onclick=()=>{const t=today();if(days.includes(t)){sel=t;render()}else toast('היום מחוץ לטווח התאריכים של הלוח')};
+const doUndo=async()=>{const p=undo.pop();$('undo').disabled=!undo.length;if(!p)return;await apply(p,'ביטול פעולה: '+describe(p,'שוחזר'),true);toast('הפעולה בוטלה')};
+$('undo').onclick=doUndo;$('tundo').onclick=()=>{$('toast').style.display='none';doUndo()};
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
+  $('vBoard').hidden=b.dataset.tab!=='board';$('vLog').hidden=b.dataset.tab!=='log';if(b.dataset.tab==='log')renderLog()});
+// drawer
+const dr=$('drawer');
+function openD(html){dr.innerHTML=html;dr.classList.add('open');$('shade').classList.add('open');dr.setAttribute('aria-hidden','false');const f=dr.querySelector('input,button');f&&f.focus()}
+function closeD(){dr.classList.remove('open');$('shade').classList.remove('open');dr.setAttribute('aria-hidden','true')}
+$('shade').onclick=closeD;addEventListener('keydown',e=>{if(e.key==='Escape'){closeD();closeMenu()}});
+const opts=v=>ST.map(s=>`<option${s===v?' selected':''}>${s}</option>`).join('');
+function openSoldier(sid){const s=sol.find(x=>x.id===sid);if(!s)return;
+  const hc=days.filter(d=>st(s,d)==='בית');
+  openD(`<h2>${esc(s.name)}</h2>
+  <fieldset><legend>סימון טווח תאריכים</legend>
+   <div class="two"><label>מתאריך<input type="date" id="rf" value="${sel}" min="${cfg.start}" max="${cfg.end}"></label><label>עד תאריך<input type="date" id="rt" value="${sel}" min="${cfg.start}" max="${cfg.end}"></label></div>
+   <label>סטטוס<select id="rs">${opts('בית')}</select></label>
+   <button class="pri" id="rgo">החל על הטווח</button></fieldset>
+  <fieldset><legend>פרטים</legend><label>שם<input id="en" value="${esc(s.name)}"></label><label>צוות / סבב<input id="et" value="${esc(s.team||'')}"></label><button id="esave">שמירה</button></fieldset>
+  <fieldset><legend>סיכום</legend><div>${hc.length} ימי בית מתוך ${days.length}</div><div style="color:var(--mute)">${hc.length?esc(ranges(hc)):'אין ימי בית'}</div></fieldset>
+  <div class="two"><button id="cls">סגירה</button><button class="danger" id="del">מחיקת חייל</button></div>`);
+  $('cls').onclick=closeD;
+  $('rgo').onclick=()=>{let a=$('rf').value,b=$('rt').value,v=$('rs').value;if(!a||!b)return;if(a>b)[a,b]=[b,a];
+    const ch={[sid]:{}};for(const d of days)if(d>=a&&d<=b&&st(s,d)!==v)ch[sid][d]=v;
+    if(!Object.keys(ch[sid]).length){toast('אין מה לשנות בטווח הזה');return}
+    const t=describe(ch,v);apply(ch,t);toast(t,true);closeD()};
+  $('esave').onclick=async()=>{const n=$('en').value.trim(),t=$('et').value.trim();if(!n)return;
+    try{await db.doc('soldiers/'+sid).update({name:n,team:t});log(`עדכון פרטים: ${s.name} → ${n}`);closeD()}catch(e){toast('השמירה נכשלה')}};
+  $('del').onclick=()=>{const b=$('del');if(b.dataset.ok){db.doc('soldiers/'+sid).delete().then(()=>{log('נמחק: '+s.name);closeD()}).catch(()=>toast('המחיקה נכשלה'))}
+    else{b.dataset.ok=1;b.textContent='לחצו שוב כדי למחוק'}};
+}
+$('add').onclick=()=>{openD(`<h2>הוספת חייל</h2><form id="af"><fieldset><legend>פרטים</legend><label>שם<input id="an" required></label><label>צוות / סבב<input id="at"></label>
+  <label>ברירת מחדל לכל הימים<select id="as">${opts('בסיס')}</select></label><button class="pri">הוספה</button></fieldset></form><button id="cls">סגירה</button>`);
+  $('cls').onclick=closeD;
+  $('af').onsubmit=async e=>{e.preventDefault();const n=$('an').value.trim();if(!n)return;const v=$('as').value,marks={};if(v!=='בסיס')for(const d of days)marks[d]=v;
+    const order=Math.max(0,...sol.map(s=>s.order||0))+1;
+    try{await db.collection('soldiers').doc('s'+Date.now().toString(36)).set({name:n,team:$('at').value.trim(),order,marks});log('נוסף: '+n);closeD()}
+    catch(err){toast(err&&err.code==='quota_exceeded'?'הגעתם למגבלת האחסון':'ההוספה נכשלה')}}};
+$('cfg').onclick=()=>{openD(`<h2>טווח תאריכים</h2><form id="cf"><fieldset><legend>הלוח מציג</legend><div class="two"><label>מתאריך<input type="date" id="cs" value="${cfg?cfg.start:today()}" required></label><label>עד תאריך<input type="date" id="ce" value="${cfg?cfg.end:add(today(),30)}" required></label></div>
+  <button class="pri">שמירה</button></fieldset></form><p class="hint">הסימונים נשמרים לפי תאריך, כך שהרחבה או קיצור של הטווח לא מוחקים נתונים. ימים חדשים מתחילים כ"בסיס".</p><button id="cls">סגירה</button>`);
+  $('cls').onclick=closeD;
+  $('cf').onsubmit=async e=>{e.preventDefault();let a=$('cs').value,b=$('ce').value;if(a>b)[a,b]=[b,a];if((P(b)-P(a))/864e5>366){toast('עד שנה אחת');return}
+    try{await db.doc('config/main').set({start:a,end:b});log(`טווח תאריכים: ${dm(a)} – ${dm(b)}`);closeD()}catch(err){toast('השמירה נכשלה')}}};
+// boot
+(async()=>{
+  const tm=setTimeout(()=>{if(!cfg)$('board').innerHTML='<div class="empty">לא ניתן לטעון את הנתונים כרגע. בדקו חיבור ונסו שוב מאוחר יותר.</div>'},10000);
+  db=await claude.use('db');user=await claude.use('user');
+  if(!db){clearTimeout(tm);$('board').innerHTML='<div class="empty">צריך להתחבר כדי לראות את הלוח.</div>';setRO();return}
+  try{const c=user&&await user.can('data.write');if(c===false)setRO()}catch(e){}
+  db.doc('config/main').onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(tm);cfg=s.exists?s.data():null;setDays();render()},()=>clearTimeout(tm));
+  db.collection('soldiers').onSnapshot(s=>{sol=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));render()},()=>toast('שגיאה בטעינת החיילים'));
+  db.collection('log').orderBy('at','desc').limit(200).onSnapshot(s=>{logs=s.docs.map(d=>d.data());if(!$('vLog').hidden)renderLog()},()=>{});
+})();
+}
+</script>
+</body>
+</html>
