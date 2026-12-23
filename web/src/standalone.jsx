@@ -9,6 +9,7 @@ import { doc, setDoc, getDocs, getDoc, collection } from 'firebase/firestore';
 import './styles.css';
 import './standalone.css';
 
+/* global __BUILD__ */
 installBridge();
 document.documentElement.dir = 'rtl';
 document.documentElement.lang = 'he';
@@ -171,7 +172,7 @@ function Shell({ user, admin }) {
           {PAGE.views.map(([, label], i) => <button key={i} role="tab" aria-selected={view === i} className={view === i ? 'on' : ''} onClick={() => setView(i)}>{label}</button>)}
         </nav>
       )}
-      <iframe key={view} className="sa-frame" title={PAGE.views[view][1]} src={PAGE.views[view][0]} />
+      <iframe key={view} className="sa-frame" title={PAGE.views[view][1]} src={PAGE.views[view][0] + '?v=' + __BUILD__} />
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

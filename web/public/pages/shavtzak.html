@@ -31,7 +31,7 @@ button{cursor:pointer;border:1px solid var(--line);background:var(--panel);borde
 button:focus-visible,input:focus-visible,select:focus-visible,.c:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
 input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:0 10px}
 .top{background:var(--olive);color:#f4f6ec;padding:18px max(3vw,14px) 20px}
-.top .row{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:flex-end;justify-content:space-between;max-width:1600px;margin:auto}
+.top .row{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:flex-end;justify-content:space-between;margin:auto}
 .top h1{font-size:clamp(30px,4vw,44px);font-weight:800}
 .top small{display:block;opacity:.85;font-size:15px;margin-top:4px}
 .day{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -41,11 +41,11 @@ input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;bac
 .num{background:rgba(0,0,0,.18);border-radius:12px;padding:8px 16px;text-align:center}
 .num b{display:block;font:800 clamp(28px,4vw,40px)/1 Rubik}
 .num.h b{color:#ffb36b}
-.moves{max-width:1600px;margin:14px auto 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.moves{margin:14px auto 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .mv{background:rgba(0,0,0,.15);border-radius:12px;padding:10px 14px;font-size:15px}
 .mv h3{font-size:14px;font-weight:600;opacity:.85;margin-bottom:4px}
 .mv p{margin:0;font-weight:700}
-.wrap{max-width:1600px;margin:auto;padding:14px max(3vw,14px) 40px}
+.wrap{margin:auto;padding:14px max(1.5vw,10px) 40px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
 .brush{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
 .brush button{border:0;border-radius:0;min-width:72px;display:flex;gap:8px;align-items:center}
@@ -53,6 +53,10 @@ input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;bac
 .sw{width:16px;height:16px;border-radius:4px;display:inline-block}
 .sw.base{background:var(--base);border:1px solid var(--baseInk)}.sw.home{background:var(--home)}.sw.test{background:var(--test)}
 .grow{flex:1}
+.vr{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.vr label{display:flex;gap:6px;align-items:center;font-weight:600;font-size:15px}
+.vr input{width:150px}
+.board.tight .c,.board.tight thead th{font-size:11px}.board.tight thead th .dn{font-size:11px}
 .legend{display:flex;gap:14px;align-items:center;font-weight:600;font-size:15px}.legend span{display:flex;gap:6px;align-items:center}
 .c{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .c.press{animation:pr .5s linear forwards}@keyframes pr{to{box-shadow:inset 0 0 0 3px var(--ink)}}
@@ -69,7 +73,7 @@ td.mc{position:relative}
 .board{overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);max-height:calc(100vh - 120px)}
 table.g{border-collapse:separate;border-spacing:0;font-size:14px;user-select:none}
 .g th,.g td{border-bottom:1px solid var(--line);padding:0;text-align:center;white-space:nowrap}
-.g thead th{position:sticky;top:0;background:var(--panel);z-index:2;font-weight:600;padding:6px 2px;min-width:44px;cursor:pointer}
+.g thead th{position:sticky;top:0;background:var(--panel);z-index:2;font-weight:600;padding:6px 0;width:var(--cw,44px);min-width:var(--cw,44px);max-width:var(--cw,44px);cursor:pointer;overflow:hidden}
 .g thead th .dn{display:block;font-size:12px;color:var(--mute)}
 .g thead th.wk,.g td.wk{background:var(--wk)}
 .g thead th.today{box-shadow:inset 0 -3px var(--home)}
@@ -79,7 +83,7 @@ table.g{border-collapse:separate;border-spacing:0;font-size:14px;user-select:non
 .g .nm button{border:0;background:none;min-height:38px;padding:0;font-weight:700;text-align:start;width:100%;overflow:hidden;text-overflow:ellipsis}
 .g .nm .tm{font-size:12px;color:var(--mute);font-weight:400;margin-inline-start:6px}
 .g .tot{position:sticky;inset-inline-start:130px;background:var(--panel);z-index:1;min-width:48px;font-weight:700;color:var(--home);border-inline-end:1px solid var(--line)}
-.c{display:block;width:44px;height:38px;line-height:38px;cursor:pointer;font-weight:700;font-size:13px;border-inline-start:1px solid var(--bg)}
+.c{display:block;width:var(--cw,44px);height:38px;line-height:38px;cursor:pointer;font-weight:700;font-size:13px;overflow:hidden;border-inline-start:1px solid var(--bg)}
 .c.base{background:var(--base);color:transparent}
 .c.home{background:var(--home);color:var(--homeInk)}
 .c.test{background:var(--test);color:var(--testInk)}
@@ -138,7 +142,12 @@ td.selc .c{box-shadow:inset 0 0 0 2px var(--ink)}
     <button id="undo" disabled>ביטול פעולה</button>
     <button id="add" class="pri">+ הוספת חייל</button>
     <button id="cfg">טווח תאריכים</button>
-    <button id="past" hidden>הצגת ימים שעברו</button>
+    <div class="vr" aria-label="ימים להצגה">
+      <label>מ־<input type="date" id="vf"></label>
+      <label>עד<input type="date" id="vt"></label>
+      <button id="vnow">מהיום</button>
+      <button id="vall">כל התקופה</button>
+    </div>
   </div>
   <div class="ro" id="ro">יש לך הרשאת צפייה בלבד. כדי לערוך, בקש מהבעלים הרשאת עריכה.</div>
   <section id="vBoard">
@@ -163,15 +172,17 @@ const add=(s,n)=>F(P(s)+n*864e5);
 const dm=s=>{const d=new Date(P(s));return d.getUTCDate()+'/'+(d.getUTCMonth()+1)};
 const dow=s=>new Date(P(s)).getUTCDay();
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jerusalem'});
-let db=null,user=null,canWrite=true,cfg=null,sol=[],logs=[],days=[],allDays=[],showPast=false,sel=null,brush='בית',q='',undo=[],names={};
+let db=null,user=null,canWrite=true,cfg=null,sol=[],logs=[],days=[],allDays=[],vFrom=null,vTo=null,sel=null,brush='בית',q='',undo=[],names={};
 let paint=null;
 const st=(s,d)=>(s.marks&&s.marks[d])||'בסיס';
 /* the board starts from today (days that passed are hidden unless asked for); counts cover the whole period */
+/* the board shows the days chosen at the top (by default from today to the end of the period); counts cover the whole period */
+const clampD=x=>x<cfg.start?cfg.start:x>cfg.end?cfg.end:x;
 function setDays(){days=[];allDays=[];if(!cfg)return;let d=cfg.start;let g=0;while(d<=cfg.end&&g++<400){allDays.push(d);d=add(d,1)}
-  const t=today(),from=showPast||!allDays.length?cfg.start:(t<cfg.start?cfg.start:t>cfg.end?allDays[allDays.length-1]:t);
-  days=allDays.filter(x=>x>=from);
-  const past=allDays.length-days.length,pb=document.getElementById('past');
-  if(pb){pb.hidden=!past&&!showPast;pb.textContent=showPast?'הסתרת ימים שעברו':`הצגת ${past} ימים שעברו`}
+  const t=today();let from=clampD(vFrom||t),to=clampD(vTo||cfg.end);if(from>to)[from,to]=[to,from];
+  days=allDays.filter(x=>x>=from&&x<=to);
+  const vf=document.getElementById('vf'),vt=document.getElementById('vt');
+  if(vf){vf.min=vt.min=cfg.start;vf.max=vt.max=cfg.end;vf.value=from;vt.value=to}
   if(!sel||!days.includes(sel)){sel=days.includes(t)?t:days[0]}}
 function ranges(ds){ds=[...ds].sort();const out=[];let a=null,b=null;for(const d of ds){if(b&&add(b,1)===d)b=d;else{if(a)out.push([a,b]);a=b=d}}if(a)out.push([a,b]);return out.map(([x,y])=>x===y?dm(x):dm(x)+'–'+dm(y)).join(', ')}
 function renderTop(){
@@ -189,8 +200,11 @@ function renderBoard(){
   const b=$('board');
   if(!cfg||!sol.length){b.innerHTML='<div class="empty">אין עדיין חיילים בלוח. לחצו "הוספת חייל" כדי להתחיל.</div>';return}
   const t=today(),list=sol.filter(s=>!q||s.name.includes(q)||(s.team||'').includes(q));
+  const fixed=innerWidth<=700?96+48:130+48,cw=Math.max(24,Math.min(44,Math.floor((b.clientWidth-fixed-4)/Math.max(1,days.length))));
+  b.style.setProperty('--cw',cw+'px');b.classList.toggle('tight',cw<36);
+  const DS=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'],dn=d=>cw<40?DS[dow(d)]:DN[dow(d)];
   let h='<table class="g"><thead><tr><th class="nm">שם</th><th class="tot" title="ימי בית">בית</th>';
-  for(const d of days){const w=dow(d)>=5?' wk':'';h+=`<th data-d="${d}" class="${w}${d===t?' today':''}${d===sel?' sel':''}"><span class="dn">${DN[dow(d)]}</span>${dm(d)}</th>`}
+  for(const d of days){const w=dow(d)>=5?' wk':'';h+=`<th data-d="${d}" class="${w}${d===t?' today':''}${d===sel?' sel':''}"><span class="dn">${dn(d)}</span>${dm(d)}</th>`}
   h+='</tr></thead><tbody>';
   for(const s of list){
     const hc=allDays.filter(d=>st(s,d)==='בית').length;
@@ -258,7 +272,12 @@ $('q').addEventListener('input',e=>{q=e.target.value.trim();renderBoard()});
 const step=n=>{const i=days.indexOf(sel)+n;if(days[i]){sel=days[i];render()}};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('tod').onclick=()=>{const t=today();if(days.includes(t)){sel=t;render()}else toast('היום מחוץ לטווח התאריכים של הלוח')};
-$('past').onclick=()=>{showPast=!showPast;setDays();render();if(!showPast)$('board').scrollLeft=0};
+const setView=(f,t)=>{vFrom=f;vTo=t;setDays();render();$('board').scrollLeft=0};
+$('vf').onchange=e=>e.target.value&&setView(e.target.value,$('vt').value||null);
+$('vt').onchange=e=>e.target.value&&setView($('vf').value||null,e.target.value);
+$('vnow').onclick=()=>setView(null,null);
+$('vall').onclick=()=>cfg&&setView(cfg.start,cfg.end);
+let rzT=0;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(renderBoard,120)});
 const doUndo=async()=>{const p=undo.pop();$('undo').disabled=!undo.length;if(!p)return;await apply(p,'ביטול פעולה: '+describe(p,'שוחזר'),true);toast('הפעולה בוטלה')};
 $('undo').onclick=doUndo;$('tundo').onclick=()=>{$('toast').style.display='none';doUndo()};
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));

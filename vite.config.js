@@ -6,6 +6,8 @@ export default defineConfig({
   root: 'web',
   base: './',
   plugins: [react()],
+  // a new value on every build: the pages in web/public/pages load as page.html?v=<build>, so no browser keeps an old copy
+  define: { __BUILD__: JSON.stringify(Date.now().toString(36)) },
   build: {
     outDir: '../dist', emptyOutDir: true, chunkSizeWarningLimit: 2000,
     // three pages: the דוחות כ"א app (index.html), the שבצק and the משמרות
