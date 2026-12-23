@@ -2,6 +2,21 @@
 <meta name="robots" content="noindex, nofollow">
 <script>/* 1891 app: serve claude.use() from the app's Firebase (see web/src/embed.js) */
 window.claude={use:function(n){try{return window.parent&&window.parent!==window&&window.parent.__claudeUse?window.parent.__claudeUse(n,"board"):Promise.resolve(null)}catch(e){return Promise.resolve(null)}}};</script>
+<script>/* 1891 app: who is on base each day comes from the שבצק page (sz_config/main, sz_soldiers) */
+var SZ={cfg:null,by:{},a:false,b:false,loaded:false,boardReady:false};
+function szNm(n){return String(n||"").replace(/\s+/g," ").trim()}
+function szCovers(d){return !!(SZ.loaded&&SZ.cfg&&SZ.cfg.start&&SZ.cfg.end&&d>=SZ.cfg.start&&d<=SZ.cfg.end)}
+/* "בסיס" | "בית" | "מבחן" | null (not in the שבצק, or the date is outside it) */
+function szStatus(name,d){if(!szCovers(d))return null;var m=SZ.by[szNm(name)];if(!m)return null;return m[d]||"בסיס"}
+function szAway(name,d){var st=szStatus(name,d);return st==="בית"?"בבית":st==="מבחן"?"במבחן":""}
+/* the board script below sets __szChanged: it adds missing soldiers and redraws */
+function szChanged(){if(SZ.a&&SZ.b){SZ.loaded=true;if(window.__szChanged)window.__szChanged()}}
+Promise.resolve(window.claude&&window.claude.use&&window.parent&&window.parent.__claudeUse?window.parent.__claudeUse("db","sz"):null).catch(function(){return null}).then(function(db){
+  if(!db)return;
+  db.doc("config/main").onSnapshot(function(s){SZ.cfg=s.exists?s.data():null;SZ.a=true;szChanged()},function(){});
+  db.collection("soldiers").onSnapshot(function(s){var by={};s.docs.forEach(function(d){var x=d.data();if(x&&x.name)by[szNm(x.name)]=x.marks||{}});SZ.by=by;SZ.b=true;szChanged()},function(){});
+});
+</script>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!doctype html>
 <html lang="he" dir="rtl">
@@ -85,6 +100,7 @@ h1{font-family:var(--display);font-weight:700;font-size:34px;line-height:1;margi
 .chip.onvac{opacity:.55}
 .chip.free:not(.held){border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
 .legend{margin:0;font-size:11px;color:var(--muted)}
+.szaway{width:100%;font-size:12px;color:var(--muted);margin-top:4px}.szaway summary{cursor:pointer}.szaway p{margin:4px 0 0}
 .legend:empty,.count:empty{display:none}
 .count{margin:0;font-weight:600;font-size:15px}
 .filebtn{display:inline-flex;align-items:center;position:relative;cursor:pointer}
@@ -291,6 +307,8 @@ function checkPerson(pid,ivs){
     var a=ivs[i];
     if(isVac(pid,a.date))out.push({pid:pid,keys:[a.key],date:a.date,
       text:name+" בחופשה ומשובץ ל"+where(a)});
+    else if(szAway(name,a.date))out.push({pid:pid,keys:[a.key],date:a.date,
+      text:name+" "+szAway(name,a.date)+" לפי השבצק ומשובץ ל"+where(a)});
     for(var j=i+1;j<ivs.length;j++){
       var b=ivs[j];
       if(b.s<a.e){out.push({pid:pid,keys:[a.key,b.key],date:b.date,
@@ -446,7 +464,12 @@ function render(){
   $("legend").textContent=state.people.length?"בירוק: זמינים לשיבוץ ב"+dayLabel(dates[ui.active]):"";
   var m=byPerson(),w0=dayNum(dates[0]),w1=dayNum(dates[4]);
   var f=ui.filter.trim();
-  var shown=state.people.filter(function(p){return !f||p.name.indexOf(f)>=0});
+  var dA=dates[ui.active],szOn=szCovers(dA),away=[];
+  var shown=state.people.filter(function(p){
+    if(szOn){var st=szStatus(p.name,dA);if(st!=="בסיס"){away.push(p.name+(st?" ("+st+")":" (לא בשבצק)"));return false}}
+    return !f||p.name.indexOf(f)>=0});
+  if(szOn){$("count").textContent=shown.length+" בבסיס ב"+dayLabel(dA).replace("יום ","");$("legend").textContent="לפי השבצק. בירוק: זמינים לשיבוץ"}
+  else if(SZ.loaded&&state.people.length)$("legend").textContent="השבצק לא מכסה את "+dayLabel(dA).replace("יום ","")+", לכן מוצגים כולם";
   if(!state.people.length)list.appendChild(el("p","empty","הרשימה ריקה. לחץ על אנשים כדי להוסיף שמות."));
   else if(!shown.length)list.appendChild(el("p","empty","אין שם שמתאים לחיפוש."));
   shown.forEach(function(p){
@@ -457,6 +480,7 @@ function render(){
     if(hrs){var em=el("em",null,hrs+" ש׳");em.title=hrs+" שעות משימה בחמשת הימים";c.appendChild(em)}
     list.appendChild(c);
   });
+  if(szOn&&away.length){var ad=el("details","szaway");ad.appendChild(el("summary",null,"לא בבסיס ("+away.length+")"));ad.appendChild(el("p",null,away.join(", ")));list.appendChild(ad)}
   applyHeld();
 }
 
@@ -701,6 +725,16 @@ function save(){
     });
   },500);
 }
+/* 1891 app: every soldier in the שבצק is on the board's list (added once the board's own data has loaded) */
+function szSync(){
+  if(!SZ.loaded||!SZ.boardReady||!docRef||readOnly)return;
+  var have={};state.people.forEach(function(p){have[szNm(p.name)]=1});
+  var add=Object.keys(SZ.by).filter(function(n){return n&&!have[n]});
+  if(!add.length)return;
+  add.forEach(function(n){state.people.push({id:"p"+Math.random().toString(36).slice(2,9),name:n.slice(0,40)})});
+  save();
+}
+window.__szChanged=function(){szSync();render()};
 function init(){
   try{var raw=localStorage.getItem(LS);if(raw)state=norm(JSON.parse(raw))}catch(_){}
   render();
@@ -717,7 +751,7 @@ function init(){
         var remote=norm(JSON.parse(JSON.stringify(snap.data())));
         if(JSON.stringify(remote)!==JSON.stringify(state)){state=remote;try{localStorage.setItem(LS,JSON.stringify(state))}catch(_){}render()}
       }
-      if(!snap.metadata.fromCache)setStatus("נשמר");
+      if(!snap.metadata.fromCache){setStatus("נשמר");if(!SZ.boardReady){SZ.boardReady=true;szSync()}}
     },function(){clearTimeout(slow);docRef=null;setStatus("נשמר במכשיר הזה")});
   });
 }
