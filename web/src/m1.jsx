@@ -1,5 +1,5 @@
-// m1.html#<token>: מחלקה 1 plans its own tasks, without signing in. Everything it reads and writes is one record,
-// m1_plan/<token> (readable and, for the slots only, writable by whoever has the token; see firestore.rules).
+// m1.html: מחלקה 1 plans its own tasks, without signing in. Everything it reads and writes is one record,
+// m1_plan/main (readable and, for the slots only, writable without signing in; see firestore.rules).
 // The record carries the people, who is on base (from the שבצק), the split of tasks and מחלקה 1's slots; the full
 // לוח שיבוצים fills it and picks up the slots, so both boards stay in step.
 import React, { useEffect, useState } from 'react';
@@ -13,7 +13,7 @@ import './m1.css';
 document.documentElement.dir = 'rtl';
 document.documentElement.lang = 'he';
 
-const tok = location.hash.slice(1).replace(/[^A-Za-z0-9]/g, '');
+const tok = 'main';
 const clone = v => JSON.parse(JSON.stringify(v));
 let data = null;
 const subs = { board: new Set(), cfg: new Set(), sol: new Set() };
@@ -57,8 +57,8 @@ function M1() {
   }, []);
   if (st !== 'ok') return (
     <div className="my"><header><span className="logo">1891</span><h1>לוח שיבוצים – מחלקה 1</h1></header>
-      <div className="card">{st === 'loading' ? 'טוען…' : st === 'missing' ? <p className="err">הלוח של מחלקה 1 עוד לא הוכן. פנו לגיא זיידנר.</p>
-        : <p className="err">הקישור לא תקין או שכבר לא בתוקף. פנו לגיא זיידנר לקישור עדכני.</p>}</div></div>);
+      <div className="card">{st === 'loading' ? 'טוען…' : st === 'missing' ? <p className="err">עוד לא הוקצו משימות למחלקה 1. פנו לגיא זיידנר.</p>
+        : <p className="err">אין גישה ללוח כרגע. פנו לגיא זיידנר.</p>}</div></div>);
   const n = Object.values(JSON.parse(split)).filter(v => v === 1).length;
   return (
     <div className="m1">

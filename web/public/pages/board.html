@@ -770,7 +770,7 @@ function m1Apply(sn){
 if(!M1)Promise.resolve(window.parent&&window.parent.__claudeUse?Promise.all([window.parent.__claudeUse("db","pub"),window.parent.__claudeUse("db","m1")]):null).catch(function(){return null}).then(function(r){
   if(!r||!r[0]||!r[1])return;var m1Db=r[1];
   r[0].doc("cfg/main").onSnapshot(function(sn){
-    var c=sn.exists?sn.data():{},sp=c.split||null,tok=c.m1tok||null;
+    var c=sn.exists?sn.data():{},sp=c.split||null,tok=sp&&Object.keys(sp).some(function(k){return sp[k]===1})?"main":null; /* one fixed record: m1_plan/main */
     var chg=JSON.stringify(sp)!==JSON.stringify(SPLIT);SPLIT=sp;
     if(tok!==m1Tok){if(m1Unsub)m1Unsub();m1Unsub=null;m1Ref=null;m1Ready=false;m1Tok=tok;
       if(tok){m1Ref=m1Db.doc("plan/"+tok);m1Unsub=m1Ref.onSnapshot(m1Apply,function(){})}}
