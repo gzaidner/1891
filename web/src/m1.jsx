@@ -46,6 +46,7 @@ export function installM1() {
   window.__claudeUse = async (name, ns) => (name === 'db' ? (ns === 'board' ? boardDb : ns === 'sz' ? szDb : null) : null);
   window.__m1Split = () => (data && data.split) || null;
   window.__m1Units = () => (data && data.units) || {};
+  window.__m1Attached = () => (data && data.attached) || {};
 }
 
 export function M1() {
@@ -55,7 +56,7 @@ export function M1() {
     if (!tok || !getFs()) return;
     return onSnapshot(doc(getFs(), 'm1_plan', tok), s => {
       if (!s.exists()) { setSt('missing'); return; }
-      data = s.data(); setSt('ok'); setSplit(JSON.stringify([data.split || {}, data.units || {}])); fire();
+      data = s.data(); setSt('ok'); setSplit(JSON.stringify([data.split || {}, data.units || {}, data.attached || {}])); fire();
     }, () => setSt('bad'));
   }, []);
   if (st !== 'ok') return (

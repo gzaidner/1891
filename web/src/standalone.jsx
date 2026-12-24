@@ -211,7 +211,10 @@ function UnitsPanel({ pub, say }) {
   const [held, setHeld] = useState(null);
   const [over, setOver] = useState(null);
   const [q, setQ] = useState('');
-  useEffect(() => { setUnits((pub && pub.units) || {}); }, [pub]);
+  useEffect(() => { setUnits((pub && pub.units) || {}); setAtt((pub && pub.attached) || {}); }, [pub]);
+  // soldiers in סיפוח: pub_cfg/main.attached { name: true }, shown in red on every page. Only changed here or by a file with "attached".
+  const [att, setAtt] = useState({});
+  const [attMode, setAttMode] = useState(false);
   const [backup, setBackup] = useState(null);
   const file = useRef(null);
   useEffect(() => {
@@ -233,7 +236,16 @@ function UnitsPanel({ pub, say }) {
     e.target.value = '';
     if (!f) return;
     try {
-      const j = JSON.parse(await f.text()), byName = j.units || j, norm = n => String(n || '').replace(/\s+/g, ' ').trim();
+      const j = JSON.parse(await f.text()), norm = n => String(n || '').replace(/\s+/g, ' ').trim();
+      if (Array.isArray(j.attached)) {
+        const add = {}, miss = [];
+        for (const name of j.attached) { const p = people.find(x => norm(x.name) === norm(name)); if (p) add[norm(p.name)] = true; else miss.push(name); }
+        await setDoc(doc(getFs(), 'pub_cfg', 'main'), { attached: add }, { merge: true });
+        setAtt(a => ({ ...a, ...add }));
+        say(`סומנו ${Object.keys(add).length} מסופחים` + (miss.length ? `; לא נמצאו: ${miss.join(', ')}` : ''));
+        if (!j.units) return;
+      }
+      const byName = j.units || j;
       const next = { ...units }; let n = 0; const miss = [];
       for (const [name, u] of Object.entries(byName)) {
         const p = people.find(x => norm(x.name) === norm(name));
@@ -241,6 +253,14 @@ function UnitsPanel({ pub, say }) {
       }
       await putAll(next, `שויכו ${n} חיילים` + (miss.length ? `; לא נמצאו: ${miss.join(', ')}` : ''));
     } catch (err) { say('הקובץ לא נקרא: ' + (err && err.message)); }
+  };
+  const nn = n => String(n || '').replace(/\s+/g, ' ').trim();
+  const isAtt = p => !!att[nn(p.name)];
+  const toggleAtt = async p => {
+    const k = nn(p.name), v = !att[k], prev = att;
+    setAtt({ ...att, [k]: v });
+    try { await setDoc(doc(getFs(), 'pub_cfg', 'main'), { attached: { [k]: v } }, { merge: true }); say(p.name + (v ? ' סומן כמסופח' : ' כבר לא מסומן כמסופח')); }
+    catch (e) { setAtt(prev); say('השמירה נכשלה: ' + e.message); }
   };
   const move = async (pid, n) => {
     setHeld(null); setOver(null);
@@ -255,7 +275,8 @@ function UnitsPanel({ pub, say }) {
     <section className="panel">
       <div className="panel-h"><h2>שיוך חיילים למחלקות</h2>
         <input className="adm-q" type="search" placeholder="חיפוש שם" value={q} onChange={e => setQ(e.target.value)} /></div>
-      <p className="muted small">גוררים כל שם לעמודה שלו (בטלפון: לוחצים על השם ואז על העמודה). נשמר מיד. בדף של מחלקה 1 יופיעו ברשימה רק מי ששויכו אליה; בלוח המלא מחלקה 1 בכחול, מחלקה 2 בסגול, מפקדה בכתום, ומי שבלי שיוך באפור.</p>
+      {attMode && <p className="small attnote">מצב סימון מסופחים: לחיצה על שם מסמנת אותו כמסופח (אדום) או מבטלת את הסימון. השיוך למחלקות לא משתנה.</p>}
+      <p className="muted small">גוררים כל שם לעמודה שלו (בטלפון: לוחצים על השם ואז על העמודה). נשמר מיד. בדף של מחלקה 1 יופיעו ברשימה רק מי ששויכו אליה; בלוח המלא מחלקה 1 בכחול, מחלקה 2 בסגול, מפקדה בכתום, ומי שבלי שיוך באפור. מסופחים מסומנים באדום בכל הדפים.</p>
       <div className="units">
         {UNIT_COLS.map(([n, label]) => {
           const list = col(n);
@@ -263,13 +284,13 @@ function UnitsPanel({ pub, say }) {
             <div key={n} className={'ucol u' + n + (over === n ? ' over' : '') + (held ? ' target' : '')}
               onDragOver={e => { e.preventDefault(); setOver(n); }} onDragLeave={() => setOver(o => (o === n ? null : o))}
               onDrop={e => { e.preventDefault(); const pid = e.dataTransfer.getData('text/plain'); if (pid) move(pid, n); }}
-              onClick={() => held && move(held, n)}>
+              onClick={() => !attMode && held && move(held, n)}>
               <h3>{label} <span>{people.filter(p => (units[p.id] || 0) === n).length}</span></h3>
               <div className="uchips">
                 {list.map(p => (
-                  <button key={p.id} type="button" draggable className={'uchip' + (held === p.id ? ' held' : '')}
+                  <button key={p.id} type="button" draggable={!attMode} title={isAtt(p) ? 'מסופח' : undefined} className={'uchip' + (isAtt(p) ? ' att' : '') + (held === p.id ? ' held' : '')}
                     onDragStart={e => { e.dataTransfer.setData('text/plain', p.id); e.dataTransfer.effectAllowed = 'move'; }}
-                    onClick={e => { e.stopPropagation(); setHeld(held === p.id ? null : p.id); }}>{p.name}</button>))}
+                    onClick={e => { e.stopPropagation(); if (attMode) toggleAtt(p); else setHeld(held === p.id ? null : p.id); }}>{p.name}</button>))}
                 {!list.length && <p className="muted small">{q ? 'אין תוצאות' : 'ריק'}</p>}
               </div>
             </div>
@@ -279,6 +300,7 @@ function UnitsPanel({ pub, say }) {
       <div className="row-wrap">
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={onFile} />
         <button className="btn" onClick={() => file.current && file.current.click()}>שיוך מקובץ</button>
+        <button className={'btn' + (attMode ? ' primary' : '')} onClick={() => { setHeld(null); setAttMode(m => !m); }}>{attMode ? 'סיום סימון מסופחים' : 'סימון מסופחים'} ({Object.values(att).filter(Boolean).length})</button>
         {backup && assigned(backup) > assigned(units) && (
           <button className="btn primary" onClick={() => putAll({ ...units, ...backup }, 'השיוך שוחזר')}>שחזור השיוך האחרון שנשמר ({assigned(backup)} חיילים)</button>)}
       </div>

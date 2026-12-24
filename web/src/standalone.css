@@ -39,5 +39,7 @@
 .uchip { border: 1px solid #dde3ec; border-radius: 6px; background: #f6f7f9; padding: 4px 8px; font: inherit; font-size: 13px; cursor: grab; min-height: 32px; }
 .u1 .uchip { background: #e8f0fd; border-color: #bcd0f3; } .u2 .uchip { background: #f3eafb; border-color: #d8c2ee; } .u3 .uchip { background: #fdeccd; border-color: #f0cf8f; }
 .uchip.held { outline: 2px solid #e9781f; }
+.uchip.att { color: #d11a2a; font-weight: 700; border-color: #e35a66; }
+.attnote { background: #fdecee; color: #9b1622; border-radius: 6px; padding: 6px 8px; }
 @media (max-width: 900px) { .units { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .units { grid-template-columns: 1fr; } }
