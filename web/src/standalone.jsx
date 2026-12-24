@@ -6,7 +6,7 @@ import { configured, watchUser, signIn, signInEmail, signUpEmail, resendVerifica
 import { installBridge, importDocs } from './embed.js';
 import { installM1, M1 } from './m1.jsx';
 import { getFs, currentEmail, writeAccess } from './fb.js';
-import { doc, setDoc, getDocs, getDoc, collection } from 'firebase/firestore';
+import { doc, setDoc, getDocs, getDoc, collection, deleteField } from 'firebase/firestore';
 import { stayFresh } from './fresh.js';
 import './styles.css';
 import './standalone.css';
@@ -205,35 +205,49 @@ const base = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 // drag each soldier into מחלקה 1, מחלקה 2 or מפקדה (or back to "ללא שיוך"); saved at once in pub_cfg/main.units { personId: 0|1|2|3 }.
 // On a phone: tap a name, then tap the column. The people are the לוח שיבוצים's list (board_roster/main).
 const UNIT_COLS = [[0, 'ללא שיוך'], [1, 'מחלקה 1'], [2, 'מחלקה 2'], [3, 'מפקדה']];
+// The fixed default assignment (Guy's of 24.12.2026), names kept only as hashes: sha256('1891unit|' + name)[:16] -> 0..3.
+// Changes made on this page are kept by name in pub_cfg/main.unitsSet { name: { u, by, at } } and win over the default.
+const UNIT_DEFAULT = {"555e761e255fa449":0,"1a2a2b3933933066":0,"035671010c0bc5e5":0,"0bc4d8b9e0323fd2":0,"c79e19d7f70ea194":0,"7ad936b40ab4fb38":0,"e6e831863d712f29":0,"270be42c92dee46d":0,"369a39942dfcf5a9":0,"0dec1753fda720a6":0,"477270e4aec766f6":0,"c7e7a692e93e6f07":0,"07510c9f89d11682":0,"94f0241e88fa4886":0,"b93ccd8e139ce894":0,"243d0caf10066b9b":0,"97f625a839766711":0,"1c26ea3911e318bd":0,"2e53da13f24e916f":0,"5e0f4aec70507ca4":0,"9d96a41025d0bfb9":1,"48d77297dbb5aa65":1,"997cd66ebde1d07e":1,"03743bfcab11e8de":1,"bc2e94dfd6557c57":1,"02d6e9a372244371":1,"801d922876dce70c":1,"ffd19e913fa45e80":1,"19c4fb235868329b":1,"fb06cae762fea9d8":1,"2f7621faa7bd781a":1,"6ea73271ee3a9290":1,"423a13223ec2f780":1,"f6d9b9bf9ed9c93f":1,"9f741cc3a6a310fd":1,"50003cc8ebc83832":1,"abf3173641ee3343":1,"c0e008a67d846cc6":1,"70617bc520796cc8":1,"03cf4bc247c3d07f":1,"272959540cb872d3":2,"781714f8dfabe1bb":2,"9ecfeb6ea1763d7d":2,"20eff667ec48c333":2,"4f0f5a1ce1c09bb2":2,"d928a0b006411206":2,"f2bfea96650eb925":2,"036614d8f0d6acbe":2,"86f1cde9ecec3ef0":2,"3880db7d5667e885":2,"c4816e7c04208d5a":2,"0d772b3d0a5f311d":2,"149a7f2f786006f2":2,"a5a3d7d86b852404":2,"6fa8050efa51f0e1":2,"f4ad11c50b8126f3":2,"d4b1b898677e7a44":2,"a3a1b6c9ed6a4087":2,"08af03927f36e46b":2,"76694ee991874833":2,"3d3d3536061125a7":2,"05babe149b2938e5":2,"6796baa3fc5e8ffc":2,"f1934f66131a5081":2,"807a274e9a76af91":3,"2862a38e357e9802":3,"f3b6a013003321bb":3,"1cdc9f9364da1aac":3,"f6e93ce1f6056a0f":3};
+const unitHash = async n => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('1891unit|' + n)))).map(v => v.toString(16).padStart(2, '0')).join('').slice(0, 16);
+
 function UnitsPanel({ pub, say }) {
   const [people, setPeople] = useState(null);
   const [units, setUnits] = useState({});
   const [held, setHeld] = useState(null);
   const [over, setOver] = useState(null);
   const [q, setQ] = useState('');
-  // units are kept by person id and, as a fallback that survives a change of ids, by name (pub_cfg/main.unitsByName)
-  const [byName, setByName] = useState({});
-  useEffect(() => { setUnits((pub && pub.units) || {}); setByName((pub && pub.unitsByName) || {}); setAtt((pub && pub.attached) || {}); }, [pub]);
+  const [uset, setUset] = useState({});
+  const [udef, setUdef] = useState({});
+  useEffect(() => { setUset((pub && pub.unitsSet) || {}); setAtt((pub && pub.attached) || {}); }, [pub]);
   // soldiers in סיפוח: pub_cfg/main.attached { name: true }, shown in red on every page. Only changed here or by a file with "attached".
   const [att, setAtt] = useState({});
   const [attMode, setAttMode] = useState(false);
-  const [backup, setBackup] = useState(null);
   const file = useRef(null);
   useEffect(() => {
     getDoc(doc(getFs(), 'board_roster/main')).then(s => setPeople(s.exists() ? (s.data().people || []) : []), () => setPeople([]));
-    // the מחלקה 1 page keeps a copy of the units (m1_plan/main.units): offered back if it holds more than the settings now
-    getDoc(doc(getFs(), 'm1_plan/main')).then(s => setBackup(s.exists() ? (s.data().units || {}) : {}), () => setBackup({}));
   }, []);
+  useEffect(() => {
+    if (!people) return;
+    Promise.all(people.map(async p => { const k = String(p.name || '').replace(/\s+/g, ' ').trim(); return [k, UNIT_DEFAULT[await unitHash(k)]]; }))
+      .then(r => { const o = {}; r.forEach(([k, u]) => { if (typeof u === 'number') o[k] = u; }); setUdef(o); }).catch(() => {});
+  }, [people]);
   if (!people) return null;
   const nm0 = n => String(n || '').replace(/\s+/g, ' ').trim();
-  const uOf = p => (typeof units[p.id] === 'number' ? units[p.id] : (byName[nm0(p.name)] || 0));
-  const namesOf = u => { const o = {}; people.forEach(p => { if (p.id in u) o[nm0(p.name)] = u[p.id]; }); return o; };
-  const assigned = u => (u === units ? people.filter(p => uOf(p)).length : Object.values(u || {}).filter(Boolean).length);
+  const uOf = p => { const x = uset[nm0(p.name)]; return x && typeof x.u === 'number' ? x.u : (udef[nm0(p.name)] || 0); };
+  const who = () => currentEmail() || '?';
+  // next: { personId: unit } — saved by name, only for the names whose unit changes
   const putAll = async (next, msg) => {
-    const prev = units;
-    setUnits(next);
-    try { const bn = namesOf(next); await setDoc(doc(getFs(), 'pub_cfg', 'main'), { units: next, unitsByName: bn }, { merge: true }); setByName(b => ({ ...b, ...bn })); say(msg); }
-    catch (e) { setUnits(prev); say('השמירה נכשלה: ' + e.message); }
+    const add = {}, at = Date.now(), by = who();
+    people.forEach(p => { if (p.id in next && next[p.id] !== uOf(p)) add[nm0(p.name)] = { u: next[p.id], by, at }; });
+    const prev = uset;
+    setUset({ ...uset, ...add });
+    try { if (Object.keys(add).length) await setDoc(doc(getFs(), 'pub_cfg', 'main'), { unitsSet: add }, { merge: true }); say(msg); }
+    catch (e) { setUset(prev); say('השמירה נכשלה: ' + e.message); }
+  };
+  const resetDefault = async () => {
+    if (!window.confirm('לבטל את כל השינויים הידניים ולחזור לשיוך הקבוע?')) return;
+    try { await setDoc(doc(getFs(), 'pub_cfg', 'main'), { unitsSet: deleteField() }, { merge: true }); setUset({}); say('חזרנו לשיוך הקבוע'); }
+    catch (e) { say('השמירה נכשלה: ' + e.message); }
   };
   // a file of { "name": 1|2|3 } (made from the מגן list): matched to the people by name
   const onFile = async e => {
@@ -271,10 +285,10 @@ function UnitsPanel({ pub, say }) {
     setHeld(null); setOver(null);
     const pp = people.find(x => x.id === pid);
     if (!pp || uOf(pp) === n) return;
-    const prev = units, k = nm0(pp.name);
-    setUnits({ ...units, [pid]: n }); setByName(b => ({ ...b, [k]: n }));
-    try { await setDoc(doc(getFs(), 'pub_cfg', 'main'), { units: { [pid]: n }, unitsByName: { [k]: n } }, { merge: true }); }
-    catch (e) { setUnits(prev); say('השמירה נכשלה: ' + e.message); }
+    const prev = uset, k = nm0(pp.name), v = { u: n, by: who(), at: Date.now() };
+    setUset({ ...uset, [k]: v });
+    try { await setDoc(doc(getFs(), 'pub_cfg', 'main'), { unitsSet: { [k]: v } }, { merge: true }); }
+    catch (e) { setUset(prev); say('השמירה נכשלה: ' + e.message); }
   };
   const col = n => people.filter(p => uOf(p) === n && (!q || p.name.includes(q.trim()))).sort((a, b) => a.name.localeCompare(b.name, 'he'));
   return (
@@ -294,7 +308,7 @@ function UnitsPanel({ pub, say }) {
               <h3>{label} <span>{people.filter(p => uOf(p) === n).length}</span></h3>
               <div className="uchips">
                 {list.map(p => (
-                  <button key={p.id} type="button" draggable={!attMode} title={isAtt(p) ? 'מסופח' : undefined} className={'uchip' + (isAtt(p) ? ' att' : '') + (held === p.id ? ' held' : '')}
+                  <button key={p.id} type="button" draggable={!attMode} title={[isAtt(p) ? 'מסופח' : '', uset[nm0(p.name)] ? 'שונה ידנית ע"י ' + uset[nm0(p.name)].by + ' ' + new Date(uset[nm0(p.name)].at).toLocaleString('he-IL') : 'לפי השיוך הקבוע'].filter(Boolean).join(' · ')} className={'uchip' + (isAtt(p) ? ' att' : '') + (held === p.id ? ' held' : '')}
                     onDragStart={e => { e.dataTransfer.setData('text/plain', p.id); e.dataTransfer.effectAllowed = 'move'; }}
                     onClick={e => { e.stopPropagation(); if (attMode) toggleAtt(p); else setHeld(held === p.id ? null : p.id); }}>{p.name}</button>))}
                 {!list.length && <p className="muted small">{q ? 'אין תוצאות' : 'ריק'}</p>}
@@ -307,8 +321,7 @@ function UnitsPanel({ pub, say }) {
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={onFile} />
         <button className="btn" onClick={() => file.current && file.current.click()}>שיוך מקובץ</button>
         <button className={'btn' + (attMode ? ' primary' : '')} onClick={() => { setHeld(null); setAttMode(m => !m); }}>{attMode ? 'סיום סימון מסופחים' : 'סימון מסופחים'} ({Object.values(att).filter(Boolean).length})</button>
-        {backup && assigned(backup) > assigned(units) && (
-          <button className="btn primary" onClick={() => putAll({ ...units, ...backup }, 'השיוך שוחזר')}>שחזור השיוך האחרון שנשמר ({assigned(backup)} חיילים)</button>)}
+        {Object.keys(uset).length > 0 && <button className="btn" onClick={resetDefault}>חזרה לשיוך הקבוע ({Object.keys(uset).length} שינויים ידניים)</button>}
       </div>
       {held && <p className="small">נבחר: <b>{(people.find(p => p.id === held) || {}).name}</b>. לחצו על העמודה שאליה להעביר. <button className="btn link" onClick={() => setHeld(null)}>ביטול</button></p>}
     </section>

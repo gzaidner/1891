@@ -256,7 +256,12 @@ var TASK={};TASKS.forEach(function(t){TASK[t.id]=t});
 /* 1891 app: the tasks are split between מחלקה 1 and מחלקה 2 (set on the admin page). In mode=m1 (m1.html, the secret link)
    the board shows only מחלקה 1's tasks; on the full board their slots are kept in step with that page (m1_plan/<token>). */
 var M1=/[?&]mode=m1/.test(location.search),SPLIT=null,UNITS={},ATT={}; /* ATT: normalized name -> 1 for soldiers in סיפוח (pub_cfg/main.attached, set on the admin page), shown in red */
-var ATT_SEED=["b2d39493c0ef2f1c", "a8e84e97a186caea", "eb7579a6bdd13a88", "6ac2258235a76145", "ec6d788595ab76e0", "7d845511aefb29ab", "20aa7cda84edd944", "92a4d3f09b4680f9", "6cf996123eba57ef", "0357c261daadbde4", "cd435e05cdce0eff", "d7b7ee98e31de464", "cf9a47dd5603ce7b", "3df387bf640f2c7c", "f14aaefec4ec3902"];var UBN={};function unitOf(pid){var u=UNITS[pid];if(typeof u==="number")return u;return UBN[attN(nameOf(pid))]||0}
+var ATT_SEED=["b2d39493c0ef2f1c", "a8e84e97a186caea", "eb7579a6bdd13a88", "6ac2258235a76145", "ec6d788595ab76e0", "7d845511aefb29ab", "20aa7cda84edd944", "92a4d3f09b4680f9", "6cf996123eba57ef", "0357c261daadbde4", "cd435e05cdce0eff", "d7b7ee98e31de464", "cf9a47dd5603ce7b", "3df387bf640f2c7c", "f14aaefec4ec3902"];/* units: the fixed default (Guy's assignment of 24.12, names kept here only as hashes) unless the admin page changed that name since
+   (pub_cfg/main.unitsSet { name: {u, by, at} }). The older units / unitsByName fields are no longer used. */
+var UDEF={"555e761e255fa449":0,"1a2a2b3933933066":0,"035671010c0bc5e5":0,"0bc4d8b9e0323fd2":0,"c79e19d7f70ea194":0,"7ad936b40ab4fb38":0,"e6e831863d712f29":0,"270be42c92dee46d":0,"369a39942dfcf5a9":0,"0dec1753fda720a6":0,"477270e4aec766f6":0,"c7e7a692e93e6f07":0,"07510c9f89d11682":0,"94f0241e88fa4886":0,"b93ccd8e139ce894":0,"243d0caf10066b9b":0,"97f625a839766711":0,"1c26ea3911e318bd":0,"2e53da13f24e916f":0,"5e0f4aec70507ca4":0,"9d96a41025d0bfb9":1,"48d77297dbb5aa65":1,"997cd66ebde1d07e":1,"03743bfcab11e8de":1,"bc2e94dfd6557c57":1,"02d6e9a372244371":1,"801d922876dce70c":1,"ffd19e913fa45e80":1,"19c4fb235868329b":1,"fb06cae762fea9d8":1,"2f7621faa7bd781a":1,"6ea73271ee3a9290":1,"423a13223ec2f780":1,"f6d9b9bf9ed9c93f":1,"9f741cc3a6a310fd":1,"50003cc8ebc83832":1,"abf3173641ee3343":1,"c0e008a67d846cc6":1,"70617bc520796cc8":1,"03cf4bc247c3d07f":1,"272959540cb872d3":2,"781714f8dfabe1bb":2,"9ecfeb6ea1763d7d":2,"20eff667ec48c333":2,"4f0f5a1ce1c09bb2":2,"d928a0b006411206":2,"f2bfea96650eb925":2,"036614d8f0d6acbe":2,"86f1cde9ecec3ef0":2,"3880db7d5667e885":2,"c4816e7c04208d5a":2,"0d772b3d0a5f311d":2,"149a7f2f786006f2":2,"a5a3d7d86b852404":2,"6fa8050efa51f0e1":2,"f4ad11c50b8126f3":2,"d4b1b898677e7a44":2,"a3a1b6c9ed6a4087":2,"08af03927f36e46b":2,"76694ee991874833":2,"3d3d3536061125a7":2,"05babe149b2938e5":2,"6796baa3fc5e8ffc":2,"f1934f66131a5081":2,"807a274e9a76af91":3,"2862a38e357e9802":3,"f3b6a013003321bb":3,"1cdc9f9364da1aac":3,"f6e93ce1f6056a0f":3},UDEFN={},UDEFK="",USET={},UBN={};
+function udefSync(){if(M1||!window.crypto||!crypto.subtle)return;var ns=state.people.map(function(p){return attN(p.name)}),k=ns.join("|");if(k===UDEFK)return;UDEFK=k;
+  Promise.all(ns.map(function(n){return pubHash("1891unit|"+n).then(function(h){return [n,UDEF[h.slice(0,16)]]})})).then(function(r){var o={};r.forEach(function(x){if(typeof x[1]==="number")o[x[0]]=x[1]});if(JSON.stringify(o)!==JSON.stringify(UDEFN)){UDEFN=o;try{render()}catch(e){}pubSoon()}})}
+function unitOf(pid){if(M1){var m=UNITS[pid];return typeof m==="number"?m:0}var n=attN(nameOf(pid)),x=USET[n];if(x&&typeof x.u==="number")return x.u;return UDEFN[n]||0}
 function attN(n){return String(n||"").replace(/\s+/g," ").trim()}function attOf2(a){var o={};for(var k in a||{})if(typeof a[k]==="number"&&a[k])o[attN(k)]=a[k];return o}function attOf(a){var o={};for(var k in a||{})if(a[k])o[attN(k)]=1;return o} /* UNITS: person id -> 1 | 2 | 3 (מפקדה); 0 or missing: no unit. Set on the admin page */
 try{if(M1&&window.parent.__m1Split){SPLIT=window.parent.__m1Split();UNITS=(window.parent.__m1Units&&window.parent.__m1Units())||{};ATT=attOf(window.parent.__m1Attached&&window.parent.__m1Attached())}}catch(e){}
 function isM1Task(id){return !!(SPLIT&&SPLIT[id]===1)}
@@ -404,7 +409,7 @@ function chip(pid,from,conf){
   return c;
 }
 var lastConflicts=[];
-function render(){
+function render(){udefSync();
   if(drag&&drag.started){pendingRender=true;return}
   var dates=windowDates(),conflicts=allConflicts(),today=todayStr(),E=eff();
   lastConflicts=conflicts;
@@ -786,8 +791,8 @@ function m1Apply(sn){
 if(!M1)Promise.resolve(window.parent&&window.parent.__claudeUse?Promise.all([window.parent.__claudeUse("db","pub"),window.parent.__claudeUse("db","m1")]):null).catch(function(){return null}).then(function(r){
   if(!r||!r[0]||!r[1])return;var m1Db=r[1];
   r[0].doc("cfg/main").onSnapshot(function(sn){
-    var c=sn.exists?sn.data():{},nu=c.units||{},na=attOf(c.attached),nb=attOf2(c.unitsByName),uchg=JSON.stringify(nu)!==JSON.stringify(UNITS)||JSON.stringify(na)!==JSON.stringify(ATT)||JSON.stringify(nb)!==JSON.stringify(UBN);UNITS=nu;ATT=na;UBN=nb;
-    var ul=document.getElementById("ulegend");if(ul)ul.hidden=!Object.keys(UNITS).some(function(k){return UNITS[k]})&&!Object.keys(UBN).length&&!Object.keys(ATT).length;
+    var c=sn.exists?sn.data():{},nu={},na=attOf(c.attached),nb={};for(var uk in c.unitsSet||{})nb[attN(uk)]=c.unitsSet[uk];var uchg=JSON.stringify(na)!==JSON.stringify(ATT)||JSON.stringify(nb)!==JSON.stringify(USET);ATT=na;USET=nb;
+    var ul=document.getElementById("ulegend");if(ul)ul.hidden=false;
     var sp=c.split||null,tok=sp&&Object.keys(sp).some(function(k){return sp[k]===1})?"main":null; /* one fixed record: m1_plan/main */
     var chg=JSON.stringify(sp)!==JSON.stringify(SPLIT);SPLIT=sp;
     if(tok!==m1Tok){if(m1Unsub)m1Unsub();m1Unsub=null;m1Ref=null;m1Ready=false;m1Tok=tok;
