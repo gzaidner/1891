@@ -202,9 +202,9 @@ const PAGES_SEEN = [['p_shavtzak', 'שבצק'], ['p_shifts', 'משמרות'], ['
 const BOARD_TASKS = [['pa', 'סיור א׳'], ['pb', 'סיור ב׳'], ['ca', 'כרמל'], ['hm', 'חמ״ל'], ['hg', 'הגנה'], ['sh', 'שילוב']];
 const base = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 
-// drag each soldier into מחלקה 1 or מחלקה 2 (or back to "ללא שיוך"); saved at once in pub_cfg/main.units { personId: 0|1|2 }.
+// drag each soldier into מחלקה 1, מחלקה 2 or מפקדה (or back to "ללא שיוך"); saved at once in pub_cfg/main.units { personId: 0|1|2|3 }.
 // On a phone: tap a name, then tap the column. The people are the לוח שיבוצים's list (board_roster/main).
-const UNIT_COLS = [[0, 'ללא שיוך'], [1, 'מחלקה 1'], [2, 'מחלקה 2']];
+const UNIT_COLS = [[0, 'ללא שיוך'], [1, 'מחלקה 1'], [2, 'מחלקה 2'], [3, 'מפקדה']];
 function UnitsPanel({ pub, say }) {
   const [people, setPeople] = useState(null);
   const [units, setUnits] = useState({});
@@ -229,7 +229,7 @@ function UnitsPanel({ pub, say }) {
     <section className="panel">
       <div className="panel-h"><h2>שיוך חיילים למחלקות</h2>
         <input className="adm-q" type="search" placeholder="חיפוש שם" value={q} onChange={e => setQ(e.target.value)} /></div>
-      <p className="muted small">גוררים כל שם לעמודה שלו (בטלפון: לוחצים על השם ואז על העמודה). נשמר מיד. בדף של מחלקה 1 יופיעו ברשימה רק מי ששויכו אליה; בלוח המלא כל מחלקה בצבע משלה, ומי שבלי שיוך באפור.</p>
+      <p className="muted small">גוררים כל שם לעמודה שלו (בטלפון: לוחצים על השם ואז על העמודה). נשמר מיד. בדף של מחלקה 1 יופיעו ברשימה רק מי ששויכו אליה; בלוח המלא מחלקה 1 בכחול, מחלקה 2 בסגול, מפקדה בכתום, ומי שבלי שיוך באפור.</p>
       <div className="units">
         {UNIT_COLS.map(([n, label]) => {
           const list = col(n);

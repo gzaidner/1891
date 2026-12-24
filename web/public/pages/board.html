@@ -109,10 +109,11 @@ h1{font-family:var(--display);font-weight:700;font-size:34px;line-height:1;margi
 .filebtn:focus-within{outline:2px solid var(--hold);outline-offset:2px}
 .chip.src{opacity:.35}
 /* 1891 app: the soldier's unit (מחלקה 1 blue, מחלקה 2 purple, none grey), as a stripe and a tint */
-.chip.u1,.chip.u2,.chip.u0{border-inline-start-width:6px!important;border-inline-start-style:solid!important}
-.chip.u1{border-inline-start-color:#2f6fd6!important}.chip.u2{border-inline-start-color:#8a3fc7!important}.chip.u0{border-inline-start-color:#b4bac4!important}
+.chip.u1,.chip.u2,.chip.u3,.chip.u0{border-inline-start-width:6px!important;border-inline-start-style:solid!important}
+.chip.u1{border-inline-start-color:#2f6fd6!important}.chip.u2{border-inline-start-color:#8a3fc7!important}.chip.u3{border-inline-start-color:#c77700!important}.chip.u0{border-inline-start-color:#b4bac4!important}
 .chip.u1:not(.conf):not(.held),.chip.u1.free:not(.held){background:#dbe7fb;color:#1c3d78}
 .chip.u2:not(.conf):not(.held),.chip.u2.free:not(.held){background:#efe3fa;color:#55247e}
+.chip.u3:not(.conf):not(.held),.chip.u3.free:not(.held){background:#fdeccd;color:#7a4700}
 .ulegend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin:2px 0 6px}.ulegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:4px;vertical-align:-1px}
 .ghost{position:fixed;z-index:50;pointer-events:none;inset-inline-start:auto;left:0;top:0;box-shadow:0 8px 18px rgba(0,0,0,.28);cursor:grabbing;rotate:-3deg}
 
@@ -212,7 +213,7 @@ dialog textarea{width:100%;min-height:110px;background:var(--slot);border:1px so
       <button class="btn primary" id="manage">אנשים</button>
     </div>
     <p class="legend" id="legend"></p>
-    <p class="ulegend" id="ulegend" hidden><span><i style="background:#2f6fd6"></i>מחלקה 1</span><span><i style="background:#8a3fc7"></i>מחלקה 2</span><span><i style="background:#b4bac4"></i>ללא שיוך</span></p>
+    <p class="ulegend" id="ulegend" hidden><span><i style="background:#2f6fd6"></i>מחלקה 1</span><span><i style="background:#8a3fc7"></i>מחלקה 2</span><span><i style="background:#c77700"></i>מפקדה</span><span><i style="background:#b4bac4"></i>ללא שיוך</span></p>
     <div class="pool-list" id="poolList"></div>
   </aside>
   <main class="board" id="board"></main>
@@ -253,7 +254,7 @@ var TASKS=[
 var TASK={};TASKS.forEach(function(t){TASK[t.id]=t});
 /* 1891 app: the tasks are split between מחלקה 1 and מחלקה 2 (set on the admin page). In mode=m1 (m1.html, the secret link)
    the board shows only מחלקה 1's tasks; on the full board their slots are kept in step with that page (m1_plan/<token>). */
-var M1=/[?&]mode=m1/.test(location.search),SPLIT=null,UNITS={}; /* UNITS: person id -> 1 | 2 (0 or missing: no unit), set on the admin page */
+var M1=/[?&]mode=m1/.test(location.search),SPLIT=null,UNITS={}; /* UNITS: person id -> 1 | 2 | 3 (מפקדה); 0 or missing: no unit. Set on the admin page */
 try{if(M1&&window.parent.__m1Split){SPLIT=window.parent.__m1Split();UNITS=(window.parent.__m1Units&&window.parent.__m1Units())||{}}}catch(e){}
 function isM1Task(id){return !!(SPLIT&&SPLIT[id]===1)}
 function taskShown(t){return !M1||isM1Task(t.id)}
@@ -392,7 +393,7 @@ function changed(){save();render()}
 /* ---------- render ---------- */
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function chip(pid,from,conf){
-  var u=UNITS[pid]===1?" u1":UNITS[pid]===2?" u2":" u0";
+  var u=UNITS[pid]===1?" u1":UNITS[pid]===2?" u2":UNITS[pid]===3?" u3":" u0";
   var c=el("div","chip"+u+(conf?" conf":""));c.dataset.pid=pid;if(from)c.dataset.from=from;
   c.appendChild(el("span",null,nameOf(pid)));
   if(conf)c.title=conf.join("\n");
