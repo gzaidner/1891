@@ -1,9 +1,8 @@
-// m1.html: מחלקה 1 plans its own tasks, without signing in. Everything it reads and writes is one record,
-// m1_plan/main (readable and, for the slots only, writable without signing in; see firestore.rules).
+// m1.html: מחלקה 1 plans its own tasks (after the site's usual sign-in, see standalone.jsx). Everything it reads and
+// writes is one record, m1_plan/main.
 // The record carries the people, who is on base (from the שבצק), the split of tasks and מחלקה 1's slots; the full
 // לוח שיבוצים fills it and picks up the slots, so both boards stay in step.
 import React, { useEffect, useState } from 'react';
-import { createRoot } from 'react-dom/client';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { getFs } from './fb.js';
 import './my.css';
@@ -42,10 +41,13 @@ const szDb = Object.freeze({
   doc: () => ({ id: 'main', path: 'config/main', get: async () => cfgSnap(), onSnapshot: on(subs.cfg, cfgSnap) }),
   collection: () => ({ onSnapshot: on(subs.sol, solSnap), get: async () => solSnap() }),
 });
-window.__claudeUse = async (name, ns) => (name === 'db' ? (ns === 'board' ? boardDb : ns === 'sz' ? szDb : null) : null);
-window.__m1Split = () => (data && data.split) || null;
+// called by standalone.jsx on this page, after its own bridge: the board in the frame then talks only to m1_plan/main
+export function installM1() {
+  window.__claudeUse = async (name, ns) => (name === 'db' ? (ns === 'board' ? boardDb : ns === 'sz' ? szDb : null) : null);
+  window.__m1Split = () => (data && data.split) || null;
+}
 
-function M1() {
+export function M1() {
   const [st, setSt] = useState(tok ? 'loading' : 'bad');
   const [split, setSplit] = useState('');
   useEffect(() => {
@@ -68,4 +70,3 @@ function M1() {
     </div>
   );
 }
-createRoot(document.getElementById('root')).render(<M1 />);

@@ -27,10 +27,5 @@ service cloud.firestore {
     // The records are written by signed-in users through the rule above (from the לוח שיבוצים page).
     match /pub_me/{id} { allow get: if true; }
     match /pub_key/{id} { allow get: if true; }
-    // m1.html: מחלקה 1 plans its tasks without signing in. Only this one doc is reachable, and only its slots may change.
-    match /m1_plan/main {
-      allow get: if true;
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slotsJson', 'updated']);
-    }
   }
 }

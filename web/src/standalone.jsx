@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { configured, watchUser, signIn, signInEmail, signUpEmail, resendVerification, resetPassword, reloadUser, signOut, checkAccess, readAccess } from './fb.js';
 import { installBridge, importDocs } from './embed.js';
+import { installM1, M1 } from './m1.jsx';
 import { getFs, currentEmail, writeAccess } from './fb.js';
 import { doc, setDoc, getDocs, getDoc, collection } from 'firebase/firestore';
 import './styles.css';
@@ -24,7 +25,9 @@ const PAGE = {
   shavtzak: { title: 'שבצק בית / בסיס', ns: ['sz'], views: [['./pages/shavtzak.html', 'שבצק']] },
   shifts: { title: 'משמרות', ns: ['board'], views: [['./pages/board.html', 'לוח שיבוצים'], ['./pages/tasks.html', 'מערך משימות 24/7']] },
   admin: { title: 'ניהול', ns: [], views: [] },
+  m1: { title: 'לוח שיבוצים – מחלקה 1', ns: [], views: [] },
 }[PAGE_ID];
+if (PAGE_ID === 'm1') installM1();
 
 // who opened which page, and when: visits/<email> (the דוחות app itself does not record)
 function recordVisit() {
@@ -72,6 +75,7 @@ function Gate() {
 
   if (st.phase === 'loading') return <div className="loading">טוען…</div>;
   if (st.phase === 'ok') {
+    if (PAGE_ID === 'm1') return <M1 />;
     if (PAGE_ID === 'admin') return st.admin ? <Admin user={st.user} /> : (
       <div className="gate"><div className="gate-card"><h1>ניהול</h1><p className="alert warn">הדף הזה למנהלים בלבד.</p><a className="btn" href="./shavtzak.html">לשבצק</a></div></div>);
     return <Shell user={st.user} admin={st.admin} />;
@@ -194,10 +198,6 @@ const when = t => (t ? new Date(t).toLocaleString('he-IL', { timeZone: 'Asia/Jer
 const PAGES_SEEN = [['p_shavtzak', 'שבצק'], ['p_shifts', 'משמרות'], ['p_admin', 'ניהול']];
 // the tasks of the לוח שיבוצים (ids as in pages/board.html)
 const BOARD_TASKS = [['pa', 'סיור א׳'], ['pb', 'סיור ב׳'], ['ca', 'כרמל'], ['hm', 'חמ״ל'], ['hg', 'הגנה'], ['sh', 'שילוב']];
-const M1_RULE = `    match /m1_plan/main {
-      allow get: if true;
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slotsJson', 'updated']);
-    }`;
 const base = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 
 function SplitPanel({ pub, reload, say }) {
@@ -214,7 +214,7 @@ function SplitPanel({ pub, reload, say }) {
   return (
     <section className="panel">
       <div className="panel-h"><h2>פיצול משימות</h2></div>
-      <p className="muted small">אילו משימות בלוח השיבוצים מתכננת כל מחלקה. מחלקה 1 מתכננת את שלה בדף נפרד, בקישור קבוע; מה שהם משבצים מופיע גם בלוח המלא שלך, ומה שאתה משנה שם מופיע אצלם.</p>
+      <p className="muted small">אילו משימות בלוח השיבוצים מתכננת כל מחלקה. מחלקה 1 מתכננת את שלה בדף נפרד, בקישור קבוע (עם כניסה); מה שהם משבצים מופיע גם בלוח המלא שלך, ומה שאתה משנה שם מופיע אצלם.</p>
       <div className="table-wrap"><table className="tbl split">
         <thead><tr><th>משימה</th><th>מחלקה 1</th><th>מחלקה 2</th></tr></thead>
         <tbody>{BOARD_TASKS.map(([id, label]) => (
@@ -225,15 +225,8 @@ function SplitPanel({ pub, reload, say }) {
 
       <h3 className="adm-h3">הדף של מחלקה 1</h3>
       <p className="small">קישור קבוע לשליחה למחלקה 1: <b dir="ltr" className="adm-link">{link}</b></p>
-      <p className="muted small">כל שינוי בפיצול מתעדכן שם מיד. הקישור לא מופיע בתפריטים, אבל אין בו קוד: מי שיודע אותו יכול לשבץ במשימות של מחלקה 1, ורק בהן.</p>
+      <p className="muted small">כל שינוי בפיצול מתעדכן שם מיד. הדף פתוח רק למי שברשימת המורשים, עם אותה כניסה כמו בשאר האתר; מוסיפים אותם למטה, ב"הוספת מורשה". הקישור לא מופיע בתפריטים.</p>
       <div className="row-wrap"><button className="btn" onClick={() => copy(link, 'הקישור הועתק')}>העתקת הקישור</button></div>
-      <details className="adm-rule">
-        <summary>כלל ההרשאה ב-Firebase (פעם אחת בלבד)</summary>
-        <p className="small">ב-Firestore ← Rules מדביקים את הבלוק הזה מיד אחרי השורות של <code>pub_key</code>, ולוחצים Publish. אם הדבקת קודם בלוק של <code>m1_plan</code> עם קוד, מחליפים אותו בזה.</p>
-        <pre dir="ltr">{M1_RULE}</pre>
-        <div className="row-wrap"><button className="btn" onClick={() => copy(M1_RULE, 'הכלל הועתק')}>העתקת הכלל</button>
-          <a className="btn" href={`https://console.firebase.google.com/project/${PROJECT}/firestore/rules`} target="_blank" rel="noreferrer">פתיחת הכללים במסוף</a></div>
-      </details>
     </section>
   );
 }
