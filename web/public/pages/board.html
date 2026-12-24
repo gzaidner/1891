@@ -807,7 +807,8 @@ async function publish(){
   try{
     var cref=pubDb.doc("cfg/main"),cs=await cref.get(),c=cs.exists?cs.data():{};
     var salt=c.salt||Array.from(crypto.getRandomValues(new Uint8Array(16))).map(function(v){return v.toString(16).padStart(2,"0")}).join("");
-    var sums=pubForce?{}:(c.sums||{}),ksums=pubForce?{}:(c.ksums||{}),nsums={},nks={};
+    var rd=function(j,o){try{return j?JSON.parse(j):(o||{})}catch(e){return {}}};
+    var sums=pubForce?{}:rd(c.sumsJson,c.sums),ksums=pubForce?{}:rd(c.ksumsJson,c.ksums),nsums={},nks={};
     var m=byPerson(),pid={},cut=dayNum(todayStr())-1;
     state.people.forEach(function(p){pid[szNm(p.name)]=p.id});
     var recs={},keys={};
@@ -833,7 +834,8 @@ async function publish(){
     for(k2 in ksums)if(!keys[k2])(function(k2){ops.push(function(){return pubDb.doc("key/"+k2).delete()})})(k2);
     for(var q=0;q<ops.length;q+=20)await Promise.all(ops.slice(q,q+20).map(function(f){return f()}));
     if(ops.length||!cs.exists||pubForce){
-      await cref.set(Object.assign({},c,{salt:salt,sums:nsums,ksums:nks,at:now,count:Object.keys(recs).length}));
+      /* only this page's own fields, merged in: the admin page's settings in the same doc (split, units) are never written here */
+      await cref.update({salt:salt,sumsJson:JSON.stringify(nsums),ksumsJson:JSON.stringify(nks),at:now,count:Object.keys(recs).length});
       await pubDb.doc("me/_info").set({at:now,count:Object.keys(recs).length}); /* lets my.html tell "not published yet" from "name not found" */
     }
     if(m1Ref&&SPLIT){

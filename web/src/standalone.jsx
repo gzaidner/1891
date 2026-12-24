@@ -212,10 +212,36 @@ function UnitsPanel({ pub, say }) {
   const [over, setOver] = useState(null);
   const [q, setQ] = useState('');
   useEffect(() => { setUnits((pub && pub.units) || {}); }, [pub]);
+  const [backup, setBackup] = useState(null);
+  const file = useRef(null);
   useEffect(() => {
     getDoc(doc(getFs(), 'board_roster/main')).then(s => setPeople(s.exists() ? (s.data().people || []) : []), () => setPeople([]));
+    // the מחלקה 1 page keeps a copy of the units (m1_plan/main.units): offered back if it holds more than the settings now
+    getDoc(doc(getFs(), 'm1_plan/main')).then(s => setBackup(s.exists() ? (s.data().units || {}) : {}), () => setBackup({}));
   }, []);
   if (!people) return null;
+  const assigned = u => Object.values(u || {}).filter(Boolean).length;
+  const putAll = async (next, msg) => {
+    const prev = units;
+    setUnits(next);
+    try { await setDoc(doc(getFs(), 'pub_cfg', 'main'), { units: next }, { merge: true }); say(msg); }
+    catch (e) { setUnits(prev); say('השמירה נכשלה: ' + e.message); }
+  };
+  // a file of { "name": 1|2|3 } (made from the מגן list): matched to the people by name
+  const onFile = async e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const j = JSON.parse(await f.text()), byName = j.units || j, norm = n => String(n || '').replace(/\s+/g, ' ').trim();
+      const next = { ...units }; let n = 0; const miss = [];
+      for (const [name, u] of Object.entries(byName)) {
+        const p = people.find(x => norm(x.name) === norm(name));
+        if (p && [0, 1, 2, 3].includes(u)) { next[p.id] = u; n++; } else miss.push(name);
+      }
+      await putAll(next, `שויכו ${n} חיילים` + (miss.length ? `; לא נמצאו: ${miss.join(', ')}` : ''));
+    } catch (err) { say('הקובץ לא נקרא: ' + (err && err.message)); }
+  };
   const move = async (pid, n) => {
     setHeld(null); setOver(null);
     if ((units[pid] || 0) === n) return;
@@ -249,6 +275,12 @@ function UnitsPanel({ pub, say }) {
             </div>
           );
         })}
+      </div>
+      <div className="row-wrap">
+        <input ref={file} type="file" accept=".json,application/json" hidden onChange={onFile} />
+        <button className="btn" onClick={() => file.current && file.current.click()}>שיוך מקובץ</button>
+        {backup && assigned(backup) > assigned(units) && (
+          <button className="btn primary" onClick={() => putAll({ ...units, ...backup }, 'השיוך שוחזר')}>שחזור השיוך האחרון שנשמר ({assigned(backup)} חיילים)</button>)}
       </div>
       {held && <p className="small">נבחר: <b>{(people.find(p => p.id === held) || {}).name}</b>. לחצו על העמודה שאליה להעביר. <button className="btn link" onClick={() => setHeld(null)}>ביטול</button></p>}
     </section>
