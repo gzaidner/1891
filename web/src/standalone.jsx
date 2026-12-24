@@ -240,7 +240,7 @@ function UnitsPanel({ pub, say }) {
       if (Array.isArray(j.attached)) {
         const add = {}, miss = [];
         for (const name of j.attached) { const p = people.find(x => norm(x.name) === norm(name)); if (p) add[norm(p.name)] = true; else miss.push(name); }
-        await setDoc(doc(getFs(), 'pub_cfg', 'main'), { attached: add }, { merge: true });
+        await setDoc(doc(getFs(), 'pub_cfg', 'main'), { attached: add, attachedSeed: 1 }, { merge: true });
         setAtt(a => ({ ...a, ...add }));
         say(`סומנו ${Object.keys(add).length} מסופחים` + (miss.length ? `; לא נמצאו: ${miss.join(', ')}` : ''));
         if (!j.units) return;
@@ -259,7 +259,7 @@ function UnitsPanel({ pub, say }) {
   const toggleAtt = async p => {
     const k = nn(p.name), v = !att[k], prev = att;
     setAtt({ ...att, [k]: v });
-    try { await setDoc(doc(getFs(), 'pub_cfg', 'main'), { attached: { [k]: v } }, { merge: true }); say(p.name + (v ? ' סומן כמסופח' : ' כבר לא מסומן כמסופח')); }
+    try { await setDoc(doc(getFs(), 'pub_cfg', 'main'), { attached: { [k]: v }, attachedSeed: 1 }, { merge: true }); say(p.name + (v ? ' סומן כמסופח' : ' כבר לא מסומן כמסופח')); }
     catch (e) { setAtt(prev); say('השמירה נכשלה: ' + e.message); }
   };
   const move = async (pid, n) => {

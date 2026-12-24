@@ -256,7 +256,7 @@ var TASK={};TASKS.forEach(function(t){TASK[t.id]=t});
 /* 1891 app: the tasks are split between מחלקה 1 and מחלקה 2 (set on the admin page). In mode=m1 (m1.html, the secret link)
    the board shows only מחלקה 1's tasks; on the full board their slots are kept in step with that page (m1_plan/<token>). */
 var M1=/[?&]mode=m1/.test(location.search),SPLIT=null,UNITS={},ATT={}; /* ATT: normalized name -> 1 for soldiers in סיפוח (pub_cfg/main.attached, set on the admin page), shown in red */
-function attN(n){return String(n||"").replace(/\s+/g," ").trim()}function attOf(a){var o={};for(var k in a||{})if(a[k])o[attN(k)]=1;return o} /* UNITS: person id -> 1 | 2 | 3 (מפקדה); 0 or missing: no unit. Set on the admin page */
+var ATT_SEED=["b2d39493c0ef2f1c", "a8e84e97a186caea", "eb7579a6bdd13a88", "6ac2258235a76145", "ec6d788595ab76e0", "7d845511aefb29ab", "20aa7cda84edd944", "92a4d3f09b4680f9", "6cf996123eba57ef", "0357c261daadbde4", "cd435e05cdce0eff", "d7b7ee98e31de464", "cf9a47dd5603ce7b", "3df387bf640f2c7c", "f14aaefec4ec3902"];function attN(n){return String(n||"").replace(/\s+/g," ").trim()}function attOf(a){var o={};for(var k in a||{})if(a[k])o[attN(k)]=1;return o} /* UNITS: person id -> 1 | 2 | 3 (מפקדה); 0 or missing: no unit. Set on the admin page */
 try{if(M1&&window.parent.__m1Split){SPLIT=window.parent.__m1Split();UNITS=(window.parent.__m1Units&&window.parent.__m1Units())||{};ATT=attOf(window.parent.__m1Attached&&window.parent.__m1Attached())}}catch(e){}
 function isM1Task(id){return !!(SPLIT&&SPLIT[id]===1)}
 function taskShown(t){return !M1||isM1Task(t.id)}
@@ -808,6 +808,9 @@ async function publish(){
   pubBusy=true;
   try{
     var cref=pubDb.doc("cfg/main"),cs=await cref.get(),c=cs.exists?cs.data():{};
+    /* first run only: mark the soldiers shown "בסיפוח ליחידה" in the מגן list (names kept here only as hashes). After that only the admin page changes it */
+    if(!c.attachedSeed){var seed={};for(var si=0;si<state.people.length;si++){var snm=attN(state.people[si].name);if(ATT_SEED.indexOf((await pubHash("1891att|"+snm)).slice(0,16))>=0)seed[snm]=true}
+      if(Object.keys(seed).length){await cref.update({attached:seed,attachedSeed:1});ATT=Object.assign({},ATT,attOf(seed));try{render()}catch(e){}}}
     var salt=c.salt||Array.from(crypto.getRandomValues(new Uint8Array(16))).map(function(v){return v.toString(16).padStart(2,"0")}).join("");
     var rd=function(j,o){try{return j?JSON.parse(j):(o||{})}catch(e){return {}}};
     var sums=pubForce?{}:rd(c.sumsJson,c.sums),ksums=pubForce?{}:rd(c.ksumsJson,c.ksums),nsums={},nks={};
