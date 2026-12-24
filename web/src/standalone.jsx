@@ -7,10 +7,12 @@ import { installBridge, importDocs } from './embed.js';
 import { installM1, M1 } from './m1.jsx';
 import { getFs, currentEmail, writeAccess } from './fb.js';
 import { doc, setDoc, getDocs, getDoc, collection } from 'firebase/firestore';
+import { stayFresh } from './fresh.js';
 import './styles.css';
 import './standalone.css';
 
 /* global __BUILD__ */
+stayFresh();
 installBridge();
 document.documentElement.dir = 'rtl';
 document.documentElement.lang = 'he';
@@ -200,6 +202,59 @@ const PAGES_SEEN = [['p_shavtzak', 'שבצק'], ['p_shifts', 'משמרות'], ['
 const BOARD_TASKS = [['pa', 'סיור א׳'], ['pb', 'סיור ב׳'], ['ca', 'כרמל'], ['hm', 'חמ״ל'], ['hg', 'הגנה'], ['sh', 'שילוב']];
 const base = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 
+// drag each soldier into מחלקה 1 or מחלקה 2 (or back to "ללא שיוך"); saved at once in pub_cfg/main.units { personId: 0|1|2 }.
+// On a phone: tap a name, then tap the column. The people are the לוח שיבוצים's list (board_roster/main).
+const UNIT_COLS = [[0, 'ללא שיוך'], [1, 'מחלקה 1'], [2, 'מחלקה 2']];
+function UnitsPanel({ pub, say }) {
+  const [people, setPeople] = useState(null);
+  const [units, setUnits] = useState({});
+  const [held, setHeld] = useState(null);
+  const [over, setOver] = useState(null);
+  const [q, setQ] = useState('');
+  useEffect(() => { setUnits((pub && pub.units) || {}); }, [pub]);
+  useEffect(() => {
+    getDoc(doc(getFs(), 'board_roster/main')).then(s => setPeople(s.exists() ? (s.data().people || []) : []), () => setPeople([]));
+  }, []);
+  if (!people) return null;
+  const move = async (pid, n) => {
+    setHeld(null); setOver(null);
+    if ((units[pid] || 0) === n) return;
+    const prev = units;
+    setUnits({ ...units, [pid]: n });
+    try { await setDoc(doc(getFs(), 'pub_cfg', 'main'), { units: { [pid]: n } }, { merge: true }); }
+    catch (e) { setUnits(prev); say('השמירה נכשלה: ' + e.message); }
+  };
+  const col = n => people.filter(p => (units[p.id] || 0) === n && (!q || p.name.includes(q.trim()))).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+  return (
+    <section className="panel">
+      <div className="panel-h"><h2>שיוך חיילים למחלקות</h2>
+        <input className="adm-q" type="search" placeholder="חיפוש שם" value={q} onChange={e => setQ(e.target.value)} /></div>
+      <p className="muted small">גוררים כל שם לעמודה שלו (בטלפון: לוחצים על השם ואז על העמודה). נשמר מיד. בדף של מחלקה 1 יופיעו ברשימה רק מי ששויכו אליה; בלוח המלא כל מחלקה בצבע משלה, ומי שבלי שיוך באפור.</p>
+      <div className="units">
+        {UNIT_COLS.map(([n, label]) => {
+          const list = col(n);
+          return (
+            <div key={n} className={'ucol u' + n + (over === n ? ' over' : '') + (held ? ' target' : '')}
+              onDragOver={e => { e.preventDefault(); setOver(n); }} onDragLeave={() => setOver(o => (o === n ? null : o))}
+              onDrop={e => { e.preventDefault(); const pid = e.dataTransfer.getData('text/plain'); if (pid) move(pid, n); }}
+              onClick={() => held && move(held, n)}>
+              <h3>{label} <span>{people.filter(p => (units[p.id] || 0) === n).length}</span></h3>
+              <div className="uchips">
+                {list.map(p => (
+                  <button key={p.id} type="button" draggable className={'uchip' + (held === p.id ? ' held' : '')}
+                    onDragStart={e => { e.dataTransfer.setData('text/plain', p.id); e.dataTransfer.effectAllowed = 'move'; }}
+                    onClick={e => { e.stopPropagation(); setHeld(held === p.id ? null : p.id); }}>{p.name}</button>))}
+                {!list.length && <p className="muted small">{q ? 'אין תוצאות' : 'ריק'}</p>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {held && <p className="small">נבחר: <b>{(people.find(p => p.id === held) || {}).name}</b>. לחצו על העמודה שאליה להעביר. <button className="btn link" onClick={() => setHeld(null)}>ביטול</button></p>}
+    </section>
+  );
+}
+
 function SplitPanel({ pub, reload, say }) {
   const [sp, setSp] = useState(null);
   useEffect(() => { if (pub) setSp(Object.fromEntries(BOARD_TASKS.map(([id]) => [id, (pub.split && pub.split[id]) || 2]))); }, [pub]);
@@ -347,6 +402,8 @@ function Admin({ user }) {
         </section>
 
         <SplitPanel pub={pub} reload={load} say={say} />
+
+        <UnitsPanel pub={pub} say={say} />
 
         <section className="panel">
           <div className="panel-h"><h2>הלוח האישי של כל חייל</h2></div>

@@ -45,6 +45,7 @@ const szDb = Object.freeze({
 export function installM1() {
   window.__claudeUse = async (name, ns) => (name === 'db' ? (ns === 'board' ? boardDb : ns === 'sz' ? szDb : null) : null);
   window.__m1Split = () => (data && data.split) || null;
+  window.__m1Units = () => (data && data.units) || {};
 }
 
 export function M1() {
@@ -54,14 +55,14 @@ export function M1() {
     if (!tok || !getFs()) return;
     return onSnapshot(doc(getFs(), 'm1_plan', tok), s => {
       if (!s.exists()) { setSt('missing'); return; }
-      data = s.data(); setSt('ok'); setSplit(JSON.stringify(data.split || {})); fire();
+      data = s.data(); setSt('ok'); setSplit(JSON.stringify([data.split || {}, data.units || {}])); fire();
     }, () => setSt('bad'));
   }, []);
   if (st !== 'ok') return (
     <div className="my"><header><span className="logo">1891</span><h1>לוח שיבוצים – מחלקה 1</h1></header>
       <div className="card">{st === 'loading' ? 'טוען…' : st === 'missing' ? <p className="err">עוד לא הוקצו משימות למחלקה 1. פנו לגיא זיידנר.</p>
         : <p className="err">אין גישה ללוח כרגע. פנו לגיא זיידנר.</p>}</div></div>);
-  const n = Object.values(JSON.parse(split)).filter(v => v === 1).length;
+  const n = Object.values(JSON.parse(split)[0]).filter(v => v === 1).length;
   return (
     <div className="m1">
       <header className="m1-top"><span className="logo">1891</span><b>לוח שיבוצים – מחלקה 1</b>

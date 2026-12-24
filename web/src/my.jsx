@@ -5,8 +5,10 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { doc, getDoc } from 'firebase/firestore';
 import { getFs } from './fb.js';
+import { stayFresh } from './fresh.js';
 import './my.css';
 
+stayFresh();
 document.documentElement.dir = 'rtl';
 document.documentElement.lang = 'he';
 
