@@ -256,7 +256,8 @@ var TASK={};TASKS.forEach(function(t){TASK[t.id]=t});
 /* 1891 app: the tasks are split between מחלקה 1 and מחלקה 2 (set on the admin page). In mode=m1 (m1.html, the secret link)
    the board shows only מחלקה 1's tasks; on the full board their slots are kept in step with that page (m1_plan/<token>). */
 var M1=/[?&]mode=m1/.test(location.search),SPLIT=null,UNITS={},ATT={}; /* ATT: normalized name -> 1 for soldiers in סיפוח (pub_cfg/main.attached, set on the admin page), shown in red */
-var ATT_SEED=["b2d39493c0ef2f1c", "a8e84e97a186caea", "eb7579a6bdd13a88", "6ac2258235a76145", "ec6d788595ab76e0", "7d845511aefb29ab", "20aa7cda84edd944", "92a4d3f09b4680f9", "6cf996123eba57ef", "0357c261daadbde4", "cd435e05cdce0eff", "d7b7ee98e31de464", "cf9a47dd5603ce7b", "3df387bf640f2c7c", "f14aaefec4ec3902"];function attN(n){return String(n||"").replace(/\s+/g," ").trim()}function attOf(a){var o={};for(var k in a||{})if(a[k])o[attN(k)]=1;return o} /* UNITS: person id -> 1 | 2 | 3 (מפקדה); 0 or missing: no unit. Set on the admin page */
+var ATT_SEED=["b2d39493c0ef2f1c", "a8e84e97a186caea", "eb7579a6bdd13a88", "6ac2258235a76145", "ec6d788595ab76e0", "7d845511aefb29ab", "20aa7cda84edd944", "92a4d3f09b4680f9", "6cf996123eba57ef", "0357c261daadbde4", "cd435e05cdce0eff", "d7b7ee98e31de464", "cf9a47dd5603ce7b", "3df387bf640f2c7c", "f14aaefec4ec3902"];var UBN={};function unitOf(pid){var u=UNITS[pid];if(typeof u==="number")return u;return UBN[attN(nameOf(pid))]||0}
+function attN(n){return String(n||"").replace(/\s+/g," ").trim()}function attOf2(a){var o={};for(var k in a||{})if(typeof a[k]==="number"&&a[k])o[attN(k)]=a[k];return o}function attOf(a){var o={};for(var k in a||{})if(a[k])o[attN(k)]=1;return o} /* UNITS: person id -> 1 | 2 | 3 (מפקדה); 0 or missing: no unit. Set on the admin page */
 try{if(M1&&window.parent.__m1Split){SPLIT=window.parent.__m1Split();UNITS=(window.parent.__m1Units&&window.parent.__m1Units())||{};ATT=attOf(window.parent.__m1Attached&&window.parent.__m1Attached())}}catch(e){}
 function isM1Task(id){return !!(SPLIT&&SPLIT[id]===1)}
 function taskShown(t){return !M1||isM1Task(t.id)}
@@ -395,7 +396,7 @@ function changed(){save();render()}
 /* ---------- render ---------- */
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function chip(pid,from,conf){
-  var u=UNITS[pid]===1?" u1":UNITS[pid]===2?" u2":UNITS[pid]===3?" u3":" u0";
+  var uu=unitOf(pid),u=" u"+(uu>=1&&uu<=3?uu:0);
   var c=el("div","chip"+u+(ATT[attN(nameOf(pid))]?" att":"")+(conf?" conf":""));if(ATT[attN(nameOf(pid))])c.dataset.att="1";c.dataset.pid=pid;if(from)c.dataset.from=from;
   c.appendChild(el("span",null,nameOf(pid)));
   if(conf)c.title=conf.join("\n");
@@ -489,13 +490,13 @@ function render(){
   var f=ui.filter.trim();
   var dA=dates[ui.active],szOn=szCovers(dA),away=[];
   var shown=state.people.filter(function(p){
-    if(M1&&UNITS[p.id]!==1)return false;
+    if(M1&&unitOf(p.id)!==1)return false;
     if(szOn){var st=szStatus(p.name,dA);if(st!=="בסיס"){away.push(p.name+(st?" ("+st+")":" (לא בשבצק)"));return false}}
     return !f||p.name.indexOf(f)>=0});
   if(szOn){$("count").textContent=shown.length+" בבסיס ב"+dayLabel(dA).replace("יום ","");$("legend").textContent="לפי השבצק. בירוק: זמינים לשיבוץ"}
   else if(SZ.loaded&&state.people.length)$("legend").textContent="השבצק לא מכסה את "+dayLabel(dA).replace("יום ","")+", לכן מוצגים כולם";
   if(!state.people.length)list.appendChild(el("p","empty","הרשימה ריקה. לחץ על אנשים כדי להוסיף שמות."));
-  else if(M1&&!state.people.some(function(p){return UNITS[p.id]===1}))list.appendChild(el("p","empty","עוד לא שויכו אנשים למחלקה 1."));
+  else if(M1&&!state.people.some(function(p){return unitOf(p.id)===1}))list.appendChild(el("p","empty","עוד לא שויכו אנשים למחלקה 1."));
   else if(!shown.length)list.appendChild(el("p","empty","אין שם שמתאים לחיפוש."));
   shown.forEach(function(p){
     var c=chip(p.id,null,confPerson[p.id]?["יש קונפליקט בשיבוצים"]:null);
@@ -738,6 +739,7 @@ function save(){
   pubSoon();m1Push();
   prune();
   try{localStorage.setItem(LS,JSON.stringify(state))}catch(_){}
+  if(docRef&&!readOnly&&!SZ.boardReady)return; /* not loaded yet: never overwrite the shared roster with this device's old copy */
   if(!docRef||readOnly){setStatus(readOnly?"אין הרשאת עריכה. השינויים נשמרים רק במכשיר הזה":"נשמר במכשיר הזה");return}
   dirty=true;setStatus("שומר…");
   clearTimeout(saveT);
@@ -771,6 +773,7 @@ function m1Push(){
 }
 function m1Apply(sn){
   if(!sn.exists||sn.metadata.hasPendingWrites)return;
+  if(!SZ.boardReady){setTimeout(function(){m1Apply(sn)},400);return}
   var d=sn.data();if(typeof d.slotsJson!=="string")return;
   m1Ready=true;
   if(d.slotsJson===m1Str(state.slots)){m1Last=d.slotsJson;return}
@@ -783,8 +786,8 @@ function m1Apply(sn){
 if(!M1)Promise.resolve(window.parent&&window.parent.__claudeUse?Promise.all([window.parent.__claudeUse("db","pub"),window.parent.__claudeUse("db","m1")]):null).catch(function(){return null}).then(function(r){
   if(!r||!r[0]||!r[1])return;var m1Db=r[1];
   r[0].doc("cfg/main").onSnapshot(function(sn){
-    var c=sn.exists?sn.data():{},nu=c.units||{},na=attOf(c.attached),uchg=JSON.stringify(nu)!==JSON.stringify(UNITS)||JSON.stringify(na)!==JSON.stringify(ATT);UNITS=nu;ATT=na;
-    var ul=document.getElementById("ulegend");if(ul)ul.hidden=!Object.keys(UNITS).some(function(k){return UNITS[k]})&&!Object.keys(ATT).length;
+    var c=sn.exists?sn.data():{},nu=c.units||{},na=attOf(c.attached),nb=attOf2(c.unitsByName),uchg=JSON.stringify(nu)!==JSON.stringify(UNITS)||JSON.stringify(na)!==JSON.stringify(ATT)||JSON.stringify(nb)!==JSON.stringify(UBN);UNITS=nu;ATT=na;UBN=nb;
+    var ul=document.getElementById("ulegend");if(ul)ul.hidden=!Object.keys(UNITS).some(function(k){return UNITS[k]})&&!Object.keys(UBN).length&&!Object.keys(ATT).length;
     var sp=c.split||null,tok=sp&&Object.keys(sp).some(function(k){return sp[k]===1})?"main":null; /* one fixed record: m1_plan/main */
     var chg=JSON.stringify(sp)!==JSON.stringify(SPLIT);SPLIT=sp;
     if(tok!==m1Tok){if(m1Unsub)m1Unsub();m1Unsub=null;m1Ref=null;m1Ready=false;m1Tok=tok;
@@ -845,7 +848,7 @@ async function publish(){
     }
     if(m1Ref&&SPLIT){
       var list=Object.keys(SZ.by).map(function(n){var mk={},src=SZ.by[n];for(var dd in src)if(src[dd]!=="בסיס")mk[dd]=src[dd];return {name:n,team:SZ.team[n]||"",marks:mk}});
-      var info={people:state.people,sz:{start:SZ.cfg.start,end:SZ.cfg.end,list:list},split:SPLIT,units:UNITS,attached:ATT};
+      var info={people:state.people,sz:{start:SZ.cfg.start,end:SZ.cfg.end,list:list},split:SPLIT,units:(function(){var o={};state.people.forEach(function(p){var u=unitOf(p.id);if(u)o[p.id]=u});return o})(),attached:ATT};
       var ih=(await pubHash(JSON.stringify(info))).slice(0,16);
       var ms=await m1Ref.get();
       if(!ms.exists)await m1Ref.set(Object.assign({slotsJson:m1Str(state.slots),updated:now,infoSum:ih},info));

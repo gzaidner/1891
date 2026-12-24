@@ -211,7 +211,9 @@ function UnitsPanel({ pub, say }) {
   const [held, setHeld] = useState(null);
   const [over, setOver] = useState(null);
   const [q, setQ] = useState('');
-  useEffect(() => { setUnits((pub && pub.units) || {}); setAtt((pub && pub.attached) || {}); }, [pub]);
+  // units are kept by person id and, as a fallback that survives a change of ids, by name (pub_cfg/main.unitsByName)
+  const [byName, setByName] = useState({});
+  useEffect(() => { setUnits((pub && pub.units) || {}); setByName((pub && pub.unitsByName) || {}); setAtt((pub && pub.attached) || {}); }, [pub]);
   // soldiers in סיפוח: pub_cfg/main.attached { name: true }, shown in red on every page. Only changed here or by a file with "attached".
   const [att, setAtt] = useState({});
   const [attMode, setAttMode] = useState(false);
@@ -223,11 +225,14 @@ function UnitsPanel({ pub, say }) {
     getDoc(doc(getFs(), 'm1_plan/main')).then(s => setBackup(s.exists() ? (s.data().units || {}) : {}), () => setBackup({}));
   }, []);
   if (!people) return null;
-  const assigned = u => Object.values(u || {}).filter(Boolean).length;
+  const nm0 = n => String(n || '').replace(/\s+/g, ' ').trim();
+  const uOf = p => (typeof units[p.id] === 'number' ? units[p.id] : (byName[nm0(p.name)] || 0));
+  const namesOf = u => { const o = {}; people.forEach(p => { if (p.id in u) o[nm0(p.name)] = u[p.id]; }); return o; };
+  const assigned = u => (u === units ? people.filter(p => uOf(p)).length : Object.values(u || {}).filter(Boolean).length);
   const putAll = async (next, msg) => {
     const prev = units;
     setUnits(next);
-    try { await setDoc(doc(getFs(), 'pub_cfg', 'main'), { units: next }, { merge: true }); say(msg); }
+    try { const bn = namesOf(next); await setDoc(doc(getFs(), 'pub_cfg', 'main'), { units: next, unitsByName: bn }, { merge: true }); setByName(b => ({ ...b, ...bn })); say(msg); }
     catch (e) { setUnits(prev); say('השמירה נכשלה: ' + e.message); }
   };
   // a file of { "name": 1|2|3 } (made from the מגן list): matched to the people by name
@@ -264,13 +269,14 @@ function UnitsPanel({ pub, say }) {
   };
   const move = async (pid, n) => {
     setHeld(null); setOver(null);
-    if ((units[pid] || 0) === n) return;
-    const prev = units;
-    setUnits({ ...units, [pid]: n });
-    try { await setDoc(doc(getFs(), 'pub_cfg', 'main'), { units: { [pid]: n } }, { merge: true }); }
+    const pp = people.find(x => x.id === pid);
+    if (!pp || uOf(pp) === n) return;
+    const prev = units, k = nm0(pp.name);
+    setUnits({ ...units, [pid]: n }); setByName(b => ({ ...b, [k]: n }));
+    try { await setDoc(doc(getFs(), 'pub_cfg', 'main'), { units: { [pid]: n }, unitsByName: { [k]: n } }, { merge: true }); }
     catch (e) { setUnits(prev); say('השמירה נכשלה: ' + e.message); }
   };
-  const col = n => people.filter(p => (units[p.id] || 0) === n && (!q || p.name.includes(q.trim()))).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+  const col = n => people.filter(p => uOf(p) === n && (!q || p.name.includes(q.trim()))).sort((a, b) => a.name.localeCompare(b.name, 'he'));
   return (
     <section className="panel">
       <div className="panel-h"><h2>שיוך חיילים למחלקות</h2>
@@ -285,7 +291,7 @@ function UnitsPanel({ pub, say }) {
               onDragOver={e => { e.preventDefault(); setOver(n); }} onDragLeave={() => setOver(o => (o === n ? null : o))}
               onDrop={e => { e.preventDefault(); const pid = e.dataTransfer.getData('text/plain'); if (pid) move(pid, n); }}
               onClick={() => !attMode && held && move(held, n)}>
-              <h3>{label} <span>{people.filter(p => (units[p.id] || 0) === n).length}</span></h3>
+              <h3>{label} <span>{people.filter(p => uOf(p) === n).length}</span></h3>
               <div className="uchips">
                 {list.map(p => (
                   <button key={p.id} type="button" draggable={!attMode} title={isAtt(p) ? 'מסופח' : undefined} className={'uchip' + (isAtt(p) ? ' att' : '') + (held === p.id ? ' held' : '')}
