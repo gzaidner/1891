@@ -192,6 +192,65 @@ const norm = e => String(e || '').trim().toLowerCase();
 const valid = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 const when = t => (t ? new Date(t).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 const PAGES_SEEN = [['p_shavtzak', 'שבצק'], ['p_shifts', 'משמרות'], ['p_admin', 'ניהול']];
+// the tasks of the לוח שיבוצים (ids as in pages/board.html)
+const BOARD_TASKS = [['pa', 'סיור א׳'], ['pb', 'סיור ב׳'], ['ca', 'כרמל'], ['hm', 'חמ״ל'], ['hg', 'הגנה'], ['sh', 'שילוב']];
+const newTok = () => Array.from(crypto.getRandomValues(new Uint8Array(18))).map(v => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'[v % 57]).join('');
+const m1Rule = t => `    match /m1_plan/{tok} {
+      allow get: if tok == '${t}';
+      allow update: if tok == '${t}' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slotsJson', 'updated']);
+    }`;
+const base = () => location.origin + location.pathname.replace(/[^/]*$/, '');
+
+function SplitPanel({ pub, reload, say }) {
+  const [sp, setSp] = useState(null);
+  const [rot, setRot] = useState(false);
+  useEffect(() => { if (pub) setSp(Object.fromEntries(BOARD_TASKS.map(([id]) => [id, (pub.split && pub.split[id]) || 2]))); }, [pub]);
+  if (!pub || !sp) return null;
+  const changed = BOARD_TASKS.some(([id]) => ((pub.split && pub.split[id]) || 2) !== sp[id]);
+  const saveSplit = async () => {
+    try { await setDoc(doc(getFs(), 'pub_cfg', 'main'), { split: sp }, { merge: true }); say('נשמר'); reload(); }
+    catch (e) { say('השמירה נכשלה: ' + e.message); }
+  };
+  const makeTok = async () => {
+    try { await setDoc(doc(getFs(), 'pub_cfg', 'main'), { m1tok: newTok(), split: sp }, { merge: true }); setRot(false); say('נוצר קישור'); reload(); }
+    catch (e) { say('נכשל: ' + e.message); }
+  };
+  const copy = (t, m) => navigator.clipboard && navigator.clipboard.writeText(t).then(() => say(m), () => {});
+  const link = pub.m1tok ? base() + 'm1.html#' + pub.m1tok : '';
+  return (
+    <section className="panel">
+      <div className="panel-h"><h2>פיצול משימות</h2></div>
+      <p className="muted small">אילו משימות בלוח השיבוצים מתכננת כל מחלקה. מחלקה 1 מתכננת את שלה בדף נפרד, דרך קישור; מה שהם משבצים מופיע גם בלוח המלא שלך, ומה שאתה משנה שם מופיע אצלם.</p>
+      <div className="table-wrap"><table className="tbl split">
+        <thead><tr><th>משימה</th><th>מחלקה 1</th><th>מחלקה 2</th></tr></thead>
+        <tbody>{BOARD_TASKS.map(([id, label]) => (
+          <tr key={id}><td>{label}</td>
+            {[1, 2].map(n => <td key={n}><input type="radio" name={'sp-' + id} aria-label={`${label} למחלקה ${n}`} checked={sp[id] === n} onChange={() => setSp({ ...sp, [id]: n })} /></td>)}</tr>))}
+        </tbody></table></div>
+      <div className="row-wrap"><button className="btn primary" disabled={!changed} onClick={saveSplit}>שמירת הפיצול</button></div>
+
+      <h3 className="adm-h3">הדף של מחלקה 1</h3>
+      {!pub.m1tok ? (<>
+        <p className="small">עוד אין קישור. ייווצר קישור סודי: מי שיש לו אותו רואה ומשבץ רק את המשימות של מחלקה 1, בלי כניסה לאתר.</p>
+        <button className="btn" onClick={makeTok}>יצירת קישור למחלקה 1</button>
+      </>) : (<>
+        <p className="small">קישור לשליחה למחלקה 1: <b dir="ltr" className="adm-link">{link}</b></p>
+        <div className="row-wrap">
+          <button className="btn" onClick={() => copy(link, 'הקישור הועתק')}>העתקת הקישור</button>
+          {rot ? <button className="btn danger" onClick={makeTok}>לחצו שוב: הקישור הישן יפסיק לעבוד</button>
+            : <button className="btn" onClick={() => { setRot(true); setTimeout(() => setRot(false), 5000); }}>קישור חדש</button>}
+        </div>
+        <details className="adm-rule" open={!pub.m1ruleOk}>
+          <summary>כלל ההרשאה לקישור (מדביקים פעם אחת במסוף Firebase)</summary>
+          <p className="small">ב-Firestore ← Rules, מדביקים את הבלוק הזה מיד אחרי השורות של <code>pub_key</code>, ולוחצים Publish. אחרי "קישור חדש" מחליפים את הבלוק הישן בחדש.</p>
+          <pre dir="ltr">{m1Rule(pub.m1tok)}</pre>
+          <div className="row-wrap"><button className="btn" onClick={() => copy(m1Rule(pub.m1tok), 'הכלל הועתק')}>העתקת הכלל</button>
+            <a className="btn" href={`https://console.firebase.google.com/project/${PROJECT}/firestore/rules`} target="_blank" rel="noreferrer">פתיחת הכללים במסוף</a></div>
+        </details>
+      </>)}
+    </section>
+  );
+}
 
 function Admin({ user }) {
   useEffect(recordVisit, []);
@@ -307,6 +366,8 @@ function Admin({ user }) {
             <li>מערך משימות 24/7: {data ? (data.tasks ? 'יש הגדרות שמורות' : 'עוד לא נשמרו הגדרות') : '…'}</li>
           </ul>
         </section>
+
+        <SplitPanel pub={pub} reload={load} say={say} />
 
         <section className="panel">
           <div className="panel-h"><h2>הלוח האישי של כל חייל</h2></div>

@@ -27,5 +27,11 @@ service cloud.firestore {
     // The records are written by signed-in users through the rule above (from the לוח שיבוצים page).
     match /pub_me/{id} { allow get: if true; }
     match /pub_key/{id} { allow get: if true; }
+    // m1.html#<token>: מחלקה 1 plans its tasks without signing in. Only the doc named by the token is reachable,
+    // and only its slots may be changed. The admin page shows this block with the real token: paste that one.
+    // match /m1_plan/{tok} {
+    //   allow get: if tok == 'TOKEN';
+    //   allow update: if tok == 'TOKEN' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slotsJson', 'updated']);
+    // }
   }
 }

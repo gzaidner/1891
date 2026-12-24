@@ -100,6 +100,7 @@ h1{font-family:var(--display);font-weight:700;font-size:34px;line-height:1;margi
 .chip.onvac{opacity:.55}
 .chip.free:not(.held){border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
 .legend{margin:0;font-size:11px;color:var(--muted)}
+.mtag{font:600 12px/1.6 inherit;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 8px;margin-inline-start:8px;vertical-align:middle}
 .szaway{width:100%;font-size:12px;color:var(--muted);margin-top:4px}.szaway summary{cursor:pointer}.szaway p{margin:4px 0 0}
 .legend:empty,.count:empty{display:none}
 .count{margin:0;font-weight:600;font-size:15px}
@@ -186,7 +187,7 @@ dialog textarea{width:100%;min-height:110px;background:var(--slot);border:1px so
 <body>
 <div class="top">
   <div class="bar">
-    <h1>לוח שיבוצים</h1>
+    <h1>לוח שיבוצים<script>if(/[?&]mode=m1/.test(location.search))document.write(" · מחלקה 1")</script></h1>
     <span class="status" id="status" role="status"></span>
     <div class="nav">
       <button class="btn" id="prev" aria-label="יום קודם">›</button>
@@ -243,6 +244,12 @@ var TASKS=[
   {id:"sh",name:"שילוב",c:"--sh",shifts:[[7,12]],cap:[1],note:"אחד ביום"}
 ];
 var TASK={};TASKS.forEach(function(t){TASK[t.id]=t});
+/* 1891 app: the tasks are split between מחלקה 1 and מחלקה 2 (set on the admin page). In mode=m1 (m1.html, the secret link)
+   the board shows only מחלקה 1's tasks; on the full board their slots are kept in step with that page (m1_plan/<token>). */
+var M1=/[?&]mode=m1/.test(location.search),SPLIT=null;
+try{if(M1&&window.parent.__m1Split)SPLIT=window.parent.__m1Split()}catch(e){}
+function isM1Task(id){return !!(SPLIT&&SPLIT[id]===1)}
+function taskShown(t){return !M1||isM1Task(t.id)}
 var DAY_CAP=TASKS.reduce(function(a,t){return a+t.cap.reduce(function(x,y){return x+y},0)},0);
 var DAYNAMES=["א׳","ב׳","ג׳","ד׳","ה׳","ו׳","ש׳"];
 var LS="shift-board-v1";
@@ -400,13 +407,14 @@ function render(){
   var days=$("days");days.textContent="";days.appendChild(el("span","sp"));
   dates.forEach(function(d,i){
     var filled=0;
-    TASKS.forEach(function(t){t.shifts.forEach(function(_,si){filled+=Math.min((E[d+"_"+t.id+"_"+si]||[]).length,t.cap[si])})});
+    TASKS.forEach(function(t){if(!taskShown(t))return;t.shifts.forEach(function(_,si){filled+=Math.min((E[d+"_"+t.id+"_"+si]||[]).length,t.cap[si])})});
     var b=el("button","day"+(i===ui.active?" cur":"")+(d===today?" today":""));
     b.dataset.i=i;
     b.appendChild(el("b",null,dayLabel(d).replace("יום ","")));
-    var sm=el("small","t",filled+"/"+DAY_CAP);b.appendChild(sm);
+    var cap=M1?TASKS.reduce(function(a,t){return taskShown(t)?a+t.cap.reduce(function(x,y){return x+y},0):a},0):DAY_CAP;
+    var sm=el("small","t",filled+"/"+cap);b.appendChild(sm);
     if(confDay[d])b.appendChild(el("span","cx",String(confDay[d])));
-    b.setAttribute("aria-label",dayLabel(d)+", שובצו "+filled+" מתוך "+DAY_CAP+(confDay[d]?", "+confDay[d]+" קונפליקטים":""));
+    b.setAttribute("aria-label",dayLabel(d)+", שובצו "+filled+" מתוך "+cap+(confDay[d]?", "+confDay[d]+" קונפליקטים":""));
     days.appendChild(b);
   });
 
@@ -429,8 +437,10 @@ function render(){
   board.appendChild(det);
 
   TASKS.forEach(function(t){
+    if(!taskShown(t))return;
     var g=el("div","grp");g.style.setProperty("--c","var("+t.c+")");
-    g.appendChild(el("h2",null,t.name));g.appendChild(el("p",null,t.note));board.appendChild(g);
+    var h2=el("h2",null,t.name);if(!M1&&SPLIT&&SPLIT[t.id])h2.appendChild(el("span","mtag","מחלקה "+SPLIT[t.id]));
+    g.appendChild(h2);g.appendChild(el("p",null,t.note));board.appendChild(g);
     t.shifts.forEach(function(sh,si){
       var lab=el("div","lab");lab.appendChild(el("span","t",timeLabel(sh[0],sh[1])));board.appendChild(lab);
       dates.forEach(function(d,di){
@@ -446,6 +456,7 @@ function render(){
       });
     });
   });
+  if(!M1){ /* the vacation row is the full board's own; on the מחלקה 1 page the שבצק says who is home */
   var vg=el("div","grp");vg.style.setProperty("--c","var(--va)");
   vg.appendChild(el("h2",null,"חופשה"));vg.appendChild(el("p",null,"מי שכאן לא אמור להיות משובץ באותו יום"));board.appendChild(vg);
   var vl=el("div","lab","כל היום");board.appendChild(vl);
@@ -456,6 +467,7 @@ function render(){
     (state.vac[d]||[]).forEach(function(pid){s.appendChild(chip(pid,key))});
     board.appendChild(s);
   });
+  }
 
   /* pool */
   var list=$("poolList");list.textContent="";
@@ -710,7 +722,7 @@ function prune(){
   for(k in state.vac){if(dayNum(k)<cut)delete state.vac[k]}
 }
 function save(){
-  pubSoon();
+  pubSoon();m1Push();
   prune();
   try{localStorage.setItem(LS,JSON.stringify(state))}catch(_){}
   if(!docRef||readOnly){setStatus(readOnly?"אין הרשאת עריכה. השינויים נשמרים רק במכשיר הזה":"נשמר במכשיר הזה");return}
@@ -728,7 +740,7 @@ function save(){
 }
 /* 1891 app: every soldier in the שבצק is on the board's list (added once the board's own data has loaded) */
 function szSync(){
-  if(!SZ.loaded||!SZ.boardReady||!docRef||readOnly)return;
+  if(M1||!SZ.loaded||!SZ.boardReady||!docRef||readOnly)return;
   var have={};state.people.forEach(function(p){have[szNm(p.name)]=1});
   var add=Object.keys(SZ.by).filter(function(n){return n&&!have[n]});
   if(!add.length)return;
@@ -736,6 +748,36 @@ function szSync(){
   save();
 }
 window.__szChanged=function(){szSync();render();pubSoon()};
+/* ---------- מחלקה 1 sync (full board only) ---------- */
+var m1Ref=null,m1Tok=null,m1Last=null,m1Unsub=null,m1Ready=false;
+function m1Str(slots){var o={},ks=Object.keys(slots).filter(function(k){return isM1Task(k.split("_")[1])}).sort();ks.forEach(function(k){o[k]=slots[k]});return JSON.stringify(o)}
+function m1Push(){
+  if(M1||!m1Ref||!m1Ready||readOnly||!SPLIT)return;
+  var s=m1Str(state.slots);if(s===m1Last)return;m1Last=s;
+  m1Ref.update({slotsJson:s,updated:Date.now()}).catch(function(){m1Last=null});
+}
+function m1Apply(sn){
+  if(!sn.exists||sn.metadata.hasPendingWrites)return;
+  var d=sn.data();if(typeof d.slotsJson!=="string")return;
+  m1Ready=true;
+  if(d.slotsJson===m1Str(state.slots)){m1Last=d.slotsJson;return}
+  var inc={};try{inc=JSON.parse(d.slotsJson)||{}}catch(e){return}
+  var ids={};state.people.forEach(function(p){ids[p.id]=1});
+  for(var k in state.slots)if(isM1Task(k.split("_")[1]))delete state.slots[k];
+  for(k in inc){if(isM1Task(k.split("_")[1])&&Array.isArray(inc[k])){var a=inc[k].filter(function(x){return ids[x]});if(a.length)state.slots[k]=a}}
+  m1Last=d.slotsJson;render();save();
+}
+if(!M1)Promise.resolve(window.parent&&window.parent.__claudeUse?Promise.all([window.parent.__claudeUse("db","pub"),window.parent.__claudeUse("db","m1")]):null).catch(function(){return null}).then(function(r){
+  if(!r||!r[0]||!r[1])return;var m1Db=r[1];
+  r[0].doc("cfg/main").onSnapshot(function(sn){
+    var c=sn.exists?sn.data():{},sp=c.split||null,tok=c.m1tok||null;
+    var chg=JSON.stringify(sp)!==JSON.stringify(SPLIT);SPLIT=sp;
+    if(tok!==m1Tok){if(m1Unsub)m1Unsub();m1Unsub=null;m1Ref=null;m1Ready=false;m1Tok=tok;
+      if(tok){m1Ref=m1Db.doc("plan/"+tok);m1Unsub=m1Ref.onSnapshot(m1Apply,function(){})}}
+    if(chg){m1Last=null;try{render()}catch(e){}pubSoon()}
+  },function(){});
+});
+
 /* 1891 app: each soldier's personal record for my.html (pub_me/<rid>), found by name through pub_key/<hash>.
    Published from here because this page knows the tasks, their hours and the automatic כרמל. pub_cfg/main (private)
    keeps the salt and what was last published, so only records that changed are written. */
@@ -778,8 +820,17 @@ async function publish(){
     for(k2 in ksums)if(!keys[k2])(function(k2){ops.push(function(){return pubDb.doc("key/"+k2).delete()})})(k2);
     for(var q=0;q<ops.length;q+=20)await Promise.all(ops.slice(q,q+20).map(function(f){return f()}));
     if(ops.length||!cs.exists||pubForce){
-      await cref.set({salt:salt,sums:nsums,ksums:nks,at:now,count:Object.keys(recs).length});
+      await cref.set(Object.assign({},c,{salt:salt,sums:nsums,ksums:nks,at:now,count:Object.keys(recs).length}));
       await pubDb.doc("me/_info").set({at:now,count:Object.keys(recs).length}); /* lets my.html tell "not published yet" from "name not found" */
+    }
+    if(m1Ref&&SPLIT){
+      var list=Object.keys(SZ.by).map(function(n){var mk={},src=SZ.by[n];for(var dd in src)if(src[dd]!=="בסיס")mk[dd]=src[dd];return {name:n,team:SZ.team[n]||"",marks:mk}});
+      var info={people:state.people,sz:{start:SZ.cfg.start,end:SZ.cfg.end,list:list},split:SPLIT};
+      var ih=(await pubHash(JSON.stringify(info))).slice(0,16);
+      var ms=await m1Ref.get();
+      if(!ms.exists)await m1Ref.set(Object.assign({slotsJson:m1Str(state.slots),updated:now,infoSum:ih},info));
+      else if(ms.data().infoSum!==ih||pubForce)await m1Ref.update(Object.assign({infoSum:ih},info));
+      if(!ms.exists){m1Ready=true;m1Last=m1Str(state.slots)}
     }
     pubForce=false;
   }catch(e){console.warn("publish failed",e&&e.message)}

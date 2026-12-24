@@ -24,3 +24,9 @@
 .adm-data { margin: 0; padding-inline-start: 18px; line-height: 1.9; }
 .btn.danger { background: #b3261e; color: #fff; border-color: #b3261e; }
 .sa-hidden { position: absolute; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; inset-inline-start: -9999px; }
+.tbl.split td, .tbl.split th { text-align: center; } .tbl.split td:first-child, .tbl.split th:first-child { text-align: start; }
+.tbl.split input { width: 20px; height: 20px; }
+.adm-h3 { font-size: 16px; margin: 18px 0 6px; }
+.adm-link { overflow-wrap: anywhere; }
+.adm-rule { margin-top: 10px; } .adm-rule summary { cursor: pointer; font-weight: 600; }
+.adm-rule pre { background: #f3f5f9; border: 1px solid #dde3ec; border-radius: 8px; padding: 10px; overflow-x: auto; font-size: 12px; }
