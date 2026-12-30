@@ -40,13 +40,15 @@ export async function signIn() {
 }
 // any e-mail address: e-mail + password, verified by a link sent to the address
 const actionSettings = () => ({ url: location.origin + location.pathname });
-export const signInEmail = (email, pw) => signInWithEmailAndPassword(auth, email.trim(), pw);
+// pasted addresses often carry invisible direction marks or spaces (Firebase then says the address is invalid)
+export const cleanEmail = e => String(e || '').replace(/[\s\u00a0\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/^mailto:/i, '').toLowerCase();
+export const signInEmail = (email, pw) => signInWithEmailAndPassword(auth, cleanEmail(email), pw);
 export async function signUpEmail(email, pw) {
-  const cred = await createUserWithEmailAndPassword(auth, email.trim(), pw);
+  const cred = await createUserWithEmailAndPassword(auth, cleanEmail(email), pw);
   await sendEmailVerification(cred.user, actionSettings()).catch(() => sendEmailVerification(cred.user));
 }
 export const resendVerification = () => sendEmailVerification(auth.currentUser, actionSettings()).catch(() => sendEmailVerification(auth.currentUser));
-export const resetPassword = email => sendPasswordResetEmail(auth, email.trim(), actionSettings()).catch(() => sendPasswordResetEmail(auth, email.trim()));
+export const resetPassword = email => sendPasswordResetEmail(auth, cleanEmail(email), actionSettings()).catch(() => sendPasswordResetEmail(auth, cleanEmail(email)));
 export async function reloadUser() { await auth.currentUser?.reload(); await auth.currentUser?.getIdToken(true); return auth.currentUser; }
 export const signOut = () => fbSignOut(auth).then(() => location.reload());
 

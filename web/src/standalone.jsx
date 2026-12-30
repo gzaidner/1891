@@ -204,7 +204,8 @@ function Shell({ user, admin }) {
 
 // ---------- admin page: who may enter, who has been in, what data is there ----------
 const PROJECT = 'project-1334273234732730828';
-const norm = e => String(e || '').trim().toLowerCase();
+// pasted addresses (WhatsApp, notes) often carry invisible direction marks or spaces
+const norm = e => String(e || '').replace(/[\s\u00a0\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/^mailto:/i, '').toLowerCase();
 const valid = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 const when = t => (t ? new Date(t).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 const PAGES_SEEN = [['p_shavtzak', 'שבצק'], ['p_shifts', 'משמרות'], ['p_admin', 'ניהול']];
@@ -423,7 +424,7 @@ function Admin({ user }) {
   const withRole = (e, r) => { const n = without(e); if (r === 'a') n.admins.push(e); else if (r === 'm') n.m1.push(e); else n.users.push(e); return n; };
   const add = () => {
     const e = norm(email);
-    if (!valid(e)) { say('כתובת מייל לא תקינה'); return; }
+    if (!valid(e)) { say('כתובת מייל לא תקינה: "' + e + '" — בדקו שאין אותיות בעברית או תווים מיותרים'); return; }
     save(withRole(e, asAdmin || 'u'));
     setEmail(''); setAsAdmin('u');
   };

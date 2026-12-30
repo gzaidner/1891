@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { readAccess, writeAccess, currentEmail } from './fb.js';
 
-const norm = e => String(e || '').trim().toLowerCase();
+// pasted addresses (WhatsApp, notes) often carry invisible direction marks or spaces
+const norm = e => String(e || '').replace(/[\s\u00a0\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/^mailto:/i, '').toLowerCase();
 const valid = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 export default function Users({ notify }) {
