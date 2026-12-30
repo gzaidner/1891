@@ -31,7 +31,9 @@ export async function signIn() {
   provider.setCustomParameters({ prompt: 'select_account' });
   try { await signInWithPopup(auth, provider); }
   catch (e) {
-    if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) return signInWithRedirect(auth, provider);
+    // No redirect fallback: the Google page lives on firebaseapp.com, and browsers that split storage per site
+    // (iPhone Safari, in-app browsers such as WhatsApp's) lose the sign-in on the way back ("missing initial state").
+    if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment' || e.code === 'auth/web-storage-unsupported')) throw { code: 'app/google-blocked' };
     if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) return;
     throw e;
   }

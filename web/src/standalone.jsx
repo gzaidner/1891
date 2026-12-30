@@ -40,6 +40,7 @@ function recordVisit() {
 }
 
 const ERR = {
+  'app/google-blocked': 'הדפדפן הזה חסם את חלון הכניסה של Google. היכנסו עם מייל וסיסמה (אותו מייל), או פתחו את הקישור בדפדפן הרגיל (Safari / Chrome) ולא מתוך וואטסאפ.',
   'auth/invalid-credential': 'מייל או סיסמה שגויים.',
   'auth/wrong-password': 'מייל או סיסמה שגויים.',
   'auth/user-not-found': 'אין משתמש עם המייל הזה. אם זו הכניסה הראשונה, לחצו "הרשמה".',
