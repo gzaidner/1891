@@ -818,7 +818,8 @@ if(!M1)Promise.resolve(window.parent&&window.parent.__claudeUse?Promise.all([win
    keeps the salt and what was last published, so only records that changed are written. */
 var pubDb=null,pubT=0,pubBusy=false,pubAgain=false,pubForce=/[?&]force=1/.test(location.search);
 Promise.resolve(window.parent&&window.parent.__claudeUse?window.parent.__claudeUse("db","pub"):null).catch(function(){return null}).then(function(d){pubDb=d;pubSoon()});
-function pubSoon(){clearTimeout(pubT);pubT=setTimeout(publish,2500)}
+/* at most once a minute from this page (unless forced): every open page of every editor runs this */
+var pubLast=0;function pubSoon(){clearTimeout(pubT);var wait=Math.max(2500,pubLast+60000-Date.now());pubT=setTimeout(publish,pubForce?2500:wait)}
 function pubNorm(n){return String(n||"").replace(/["'׳״`\-\.]/g," ").replace(/ך/g,"כ").replace(/ם/g,"מ").replace(/ן/g,"נ").replace(/ף/g,"פ").replace(/ץ/g,"צ")
   .split(/\s+/).filter(Boolean).map(function(t){return t.length>2?t.replace(/[הא]$/,""):t})}
 function pubHash(x){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(x)).then(function(b){return Array.from(new Uint8Array(b)).map(function(v){return v.toString(16).padStart(2,"0")}).join("")})}
@@ -827,7 +828,10 @@ async function publish(){
   if(pubBusy){pubAgain=true;return}
   pubBusy=true;
   try{
+    pubLast=Date.now();
     var cref=pubDb.doc("cfg/main"),cs=await cref.get(),c=cs.exists?cs.data():{};
+    /* another page published less than 45 s ago: let it be, try again later */
+    if(!pubForce&&c.at&&Date.now()-c.at<45000){pubAgain=true;return}
     /* first run only: mark the soldiers shown "בסיפוח ליחידה" in the מגן list (names kept here only as hashes). After that only the admin page changes it */
     if(!c.attachedSeed){var seed={};for(var si=0;si<state.people.length;si++){var snm=attN(state.people[si].name);if(ATT_SEED.indexOf((await pubHash("1891att|"+snm)).slice(0,16))>=0)seed[snm]=true}
       if(Object.keys(seed).length){await cref.update({attached:seed,attachedSeed:1});ATT=Object.assign({},ATT,attOf(seed));try{render()}catch(e){}}}
@@ -852,15 +856,21 @@ async function publish(){
     }
     var ops=[],now=Date.now();
     for(var r in recs){var h=JSON.stringify(recs[r]);nsums[r]=h.length+":"+(await pubHash(h)).slice(0,16);
-      if(sums[r]!==nsums[r])(function(r){ops.push(function(){return pubDb.doc("me/"+r).set(Object.assign({updated:now},recs[r]))})})(r)}
-    for(r in sums)if(!recs[r])(function(r){ops.push(function(){return pubDb.doc("me/"+r).delete()})})(r);
+      if(sums[r]!==nsums[r])(function(r){var f=function(){return pubDb.doc("me/"+r).set(Object.assign({updated:now},recs[r]))};f.s=["m",r];ops.push(f)})(r)}
+    for(r in sums)if(!recs[r])(function(r){var f=function(){return pubDb.doc("me/"+r).delete()};f.s=["m",r];ops.push(f)})(r);
     for(var k2 in keys){var kh=JSON.stringify(keys[k2]);nks[k2]=(await pubHash(kh)).slice(0,16);
-      if(ksums[k2]!==nks[k2])(function(k2){ops.push(function(){return pubDb.doc("key/"+k2).set({c:keys[k2]})})})(k2)}
-    for(k2 in ksums)if(!keys[k2])(function(k2){ops.push(function(){return pubDb.doc("key/"+k2).delete()})})(k2);
+      if(ksums[k2]!==nks[k2])(function(k2){var f=function(){return pubDb.doc("key/"+k2).set({c:keys[k2]})};f.s=["k",k2];ops.push(f)})(k2)}
+    for(k2 in ksums)if(!keys[k2])(function(k2){var f=function(){return pubDb.doc("key/"+k2).delete()};f.s=["k",k2];ops.push(f)})(k2);
+    /* safety: never more than 200 writes in one run (the free plan allows 20,000 a day); the rest goes out next time */
+    var DAYK="w_"+todayStr().replace(/-/g,""),cap=pubForce?600:200;
+    if(ops.length>cap){ /* what is left out keeps its old sum, so the next run sends it */
+      ops.slice(cap).forEach(function(f){var t=f.s[0]==="m"?nsums:nks,o=f.s[0]==="m"?sums:ksums;if(f.s[1] in o)t[f.s[1]]=o[f.s[1]];else delete t[f.s[1]]});
+      ops=ops.slice(0,cap);pubAgain=true}
     for(var q=0;q<ops.length;q+=20)await Promise.all(ops.slice(q,q+20).map(function(f){return f()}));
     if(ops.length||!cs.exists||pubForce){
       /* only this page's own fields, merged in: the admin page's settings in the same doc (split, units) are never written here */
-      await cref.update({salt:salt,sumsJson:JSON.stringify(nsums),ksumsJson:JSON.stringify(nks),at:now,count:Object.keys(recs).length});
+      var wl={};wl[DAYK]=(c[DAYK]||0)+ops.length+2; /* writes made by this publishing today, for the admin page */
+      await cref.update(Object.assign({salt:salt,sumsJson:JSON.stringify(nsums),ksumsJson:JSON.stringify(nks),at:now,count:Object.keys(recs).length},wl));
       await pubDb.doc("me/_info").set({at:now,count:Object.keys(recs).length}); /* lets my.html tell "not published yet" from "name not found" */
     }
     if(m1Ref&&SPLIT){

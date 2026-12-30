@@ -512,6 +512,7 @@ function Admin({ user }) {
           <p className="muted small">כל חייל נכנס בשם ושם משפחה ורואה רק את היציאות שלו ואת המשימות שלו ל-24 השעות הקרובות. הלוחות מתעדכנים לבד אחרי כל שינוי בשבצק או בלוח השיבוצים, כשמישהו מהעורכים פתוח באחד הדפים. מי שיודע שם של חייל יכול לראות את הלוח שלו.</p>
           <p className="small">קישור לשליחה לחיילים: <b dir="ltr">{location.origin + location.pathname.replace(/admin\.html$/, '') + 'my.html'}</b></p>
           <p className="small">עודכן לאחרונה: <b>{pub ? (pub.at ? when(pub.at) + ` · ${pub.count || 0} חיילים` : 'עוד לא') : '…'}</b></p>
+          <p className="small muted">כתיבות של העדכון הזה היום: <b>{pub ? (pub['w_' + new Date().toISOString().slice(0, 10).replace(/-/g, '')] || 0) : '…'}</b> (המכסה החינמית של Firebase: 20,000 כתיבות ביום לכל האתר)</p>
           <div className="row-wrap">
             <button className="btn" onClick={() => { navigator.clipboard && navigator.clipboard.writeText(location.origin + location.pathname.replace(/admin\.html$/, '') + 'my.html').then(() => say('הקישור הועתק'), () => {}); }}>העתקת הקישור</button>
             <button className="btn" onClick={() => { setForce(Date.now()); say('מעדכן…'); setTimeout(load, 8000); }}>עדכן עכשיו</button>
