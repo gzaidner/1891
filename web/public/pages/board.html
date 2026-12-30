@@ -763,7 +763,15 @@ function szSync(){
   if(M1||!SZ.loaded||!SZ.boardReady||!docRef||readOnly)return;
   var have={};state.people.forEach(function(p){have[szNm(p.name)]=1});
   var add=Object.keys(SZ.by).filter(function(n){return n&&!have[n]});
-  if(!add.length)return;
+  /* the שבצק is the list of soldiers: whoever was deleted there leaves the board too (with their shifts).
+     Guard: only with a full שבצק loaded, and at most 10 at a time, so a partial load can never empty the board */
+  var szCount=Object.keys(SZ.by).length,gone=state.people.filter(function(p){return !SZ.by[szNm(p.name)]});
+  if(szCount<20||gone.length>10)gone=[];
+  if(!add.length&&!gone.length)return;
+  if(gone.length){var g={};gone.forEach(function(p){g[p.id]=1});
+    state.people=state.people.filter(function(p){return !g[p.id]});
+    for(var k in state.slots){state.slots[k]=state.slots[k].filter(function(x){return !g[x]});if(!state.slots[k].length)delete state.slots[k]}
+    for(k in state.vac){state.vac[k]=state.vac[k].filter(function(x){return !g[x]});if(!state.vac[k].length)delete state.vac[k]}}
   add.forEach(function(n){state.people.push({id:"p"+Math.random().toString(36).slice(2,9),name:n.slice(0,40)})});
   save();
 }
