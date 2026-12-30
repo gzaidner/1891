@@ -111,6 +111,7 @@ td.selc .c{box-shadow:inset 0 0 0 2px var(--ink)}
 .toast button{min-height:36px;background:transparent;color:inherit;border-color:currentColor}
 .summ{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 @media(max-width:700px){.moves{grid-template-columns:1fr}.g .nm{width:96px;min-width:96px;max-width:96px}.g .tot{inset-inline-start:96px}}
+.szm1 #add,.szm1 #del{display:none!important}
 </style>
 </head>
 <body>
@@ -228,8 +229,18 @@ async function renderLog(){
 }
 const render=()=>{renderTop();renderBoard()};
 /* 1891 app: soldiers in סיפוח (pub_cfg/main.attached, set on the admin page) are shown in red */
+/* מחלקה 1 page (?mode=m1, the shavtzak-m1.html link): only soldiers whose unit is מחלקה 1, editing the same records as the full שבצק.
+   unit = pub_cfg/main.unitsSet[name].u, else the fixed default (hashes, as in board.html) */
+var SZM1=/[?&]mode=m1/.test(location.search),ALLSOL=[],USETS={},UDEF={"b8d03c386b75a44b":1,"555e761e255fa449":0,"1a2a2b3933933066":0,"035671010c0bc5e5":0,"0bc4d8b9e0323fd2":0,"c79e19d7f70ea194":0,"7ad936b40ab4fb38":0,"e6e831863d712f29":0,"270be42c92dee46d":0,"369a39942dfcf5a9":0,"0dec1753fda720a6":0,"477270e4aec766f6":0,"c7e7a692e93e6f07":0,"07510c9f89d11682":0,"94f0241e88fa4886":0,"b93ccd8e139ce894":0,"243d0caf10066b9b":0,"97f625a839766711":0,"1c26ea3911e318bd":0,"2e53da13f24e916f":0,"5e0f4aec70507ca4":0,"9d96a41025d0bfb9":1,"48d77297dbb5aa65":1,"997cd66ebde1d07e":1,"03743bfcab11e8de":1,"bc2e94dfd6557c57":1,"02d6e9a372244371":1,"801d922876dce70c":1,"ffd19e913fa45e80":1,"19c4fb235868329b":1,"fb06cae762fea9d8":1,"2f7621faa7bd781a":1,"6ea73271ee3a9290":1,"423a13223ec2f780":1,"f6d9b9bf9ed9c93f":1,"9f741cc3a6a310fd":1,"50003cc8ebc83832":1,"abf3173641ee3343":1,"c0e008a67d846cc6":1,"70617bc520796cc8":1,"03cf4bc247c3d07f":1,"272959540cb872d3":2,"781714f8dfabe1bb":2,"9ecfeb6ea1763d7d":2,"20eff667ec48c333":2,"4f0f5a1ce1c09bb2":2,"d928a0b006411206":2,"f2bfea96650eb925":2,"036614d8f0d6acbe":2,"86f1cde9ecec3ef0":2,"3880db7d5667e885":2,"c4816e7c04208d5a":2,"0d772b3d0a5f311d":2,"149a7f2f786006f2":2,"a5a3d7d86b852404":2,"6fa8050efa51f0e1":2,"f4ad11c50b8126f3":2,"d4b1b898677e7a44":2,"a3a1b6c9ed6a4087":2,"08af03927f36e46b":2,"76694ee991874833":2,"3d3d3536061125a7":2,"05babe149b2938e5":2,"6796baa3fc5e8ffc":2,"f1934f66131a5081":2,"807a274e9a76af91":3,"2862a38e357e9802":3,"f3b6a013003321bb":3,"1cdc9f9364da1aac":3,"f6e93ce1f6056a0f":3},UDEFN={},UDEFK="";
+function szUnit(n){n=attN(n);var x=USETS[n];if(x&&typeof x.u==="number")return x.u;return UDEFN[n]||0}
+function szFilter(){sol=SZM1?ALLSOL.filter(s=>szUnit(s.name)===1):ALLSOL}
+function szHash(t){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)).then(b=>Array.from(new Uint8Array(b)).map(v=>v.toString(16).padStart(2,"0")).join(""))}
+function szDefSync(){if(!SZM1)return;const ns=ALLSOL.map(s=>attN(s.name)),k=ns.join("|");if(k===UDEFK)return;UDEFK=k;
+  Promise.all(ns.map(n=>szHash("1891unit|"+n).then(h=>[n,UDEF[h.slice(0,16)]]))).then(r=>{const o={};r.forEach(([n,u])=>{if(typeof u==="number")o[n]=u});UDEFN=o;szFilter();try{render()}catch(e){}})}
+if(SZM1){document.documentElement.classList.add('szm1');const h1=document.querySelector('h1');if(h1)h1.textContent='שבצק בית / בסיס · מחלקה 1';document.title='שבצק – מחלקה 1'}
 var ATT={};function attN(n){return String(n||"").replace(/\s+/g," ").trim()}
-Promise.resolve(window.parent&&window.parent!==window&&window.parent.__claudeUse?window.parent.__claudeUse("db","pub"):null).catch(()=>null).then(d=>{if(d)d.doc("cfg/main").onSnapshot(sn=>{const a=(sn.exists?sn.data():{}).attached||{},n={};for(const k in a)if(a[k])n[attN(k)]=1;if(JSON.stringify(n)!==JSON.stringify(ATT)){ATT=n;try{render()}catch(e){}}},()=>{})});
+Promise.resolve(window.parent&&window.parent!==window&&window.parent.__claudeUse?window.parent.__claudeUse("db","pub"):null).catch(()=>null).then(d=>{if(d)d.doc("cfg/main").onSnapshot(sn=>{const c=sn.exists?sn.data():{},a=c.attached||{},n={};for(const k in a)if(a[k])n[attN(k)]=1;const u={};for(const k in c.unitsSet||{})u[attN(k)]=c.unitsSet[k];
+  if(JSON.stringify(n)!==JSON.stringify(ATT)||JSON.stringify(u)!==JSON.stringify(USETS)){ATT=n;USETS=u;szFilter();try{render()}catch(e){}}},()=>{})});
 function toast(m,u){$('tmsg').textContent=m;$('toast').style.display='flex';$('tundo').style.display=u?'':'none';clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.display='none',5000)}
 async function log(text){if(!db)return;try{const id=user?await user.id():null;await db.collection('log').add({at:Date.now(),by:id,text})}catch(e){}}
 // apply changes: {sid:{date:value}}
@@ -331,7 +342,7 @@ $('cfg').onclick=()=>{openD(`<h2>טווח תאריכים</h2><form id="cf"><fiel
   if(!db){clearTimeout(tm);$('board').innerHTML='<div class="empty">צריך להתחבר כדי לראות את הלוח.</div>';setRO();return}
   try{const c=user&&await user.can('data.write');if(c===false)setRO()}catch(e){}
   db.doc('config/main').onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(tm);cfg=s.exists?s.data():null;setDays();render()},()=>clearTimeout(tm));
-  db.collection('soldiers').onSnapshot(s=>{sol=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));render()},()=>toast('שגיאה בטעינת החיילים'));
+  db.collection('soldiers').onSnapshot(s=>{ALLSOL=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));szFilter();szDefSync();render()},()=>toast('שגיאה בטעינת החיילים'));
   db.collection('log').orderBy('at','desc').limit(200).onSnapshot(s=>{logs=s.docs.map(d=>d.data());if(!$('vLog').hidden)renderLog()},()=>{});
 })();
 }

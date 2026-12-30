@@ -28,6 +28,7 @@ const PAGE = {
   shifts: { title: 'משמרות', ns: ['board'], views: [['./pages/board.html', 'לוח שיבוצים'], ['./pages/tasks.html', 'מערך משימות 24/7']] },
   admin: { title: 'ניהול', ns: [], views: [] },
   m1: { title: 'לוח שיבוצים – מחלקה 1', ns: [], views: [] },
+  szm1: { title: 'שבצק – מחלקה 1', ns: [], views: [['./pages/shavtzak.html?mode=m1', 'שבצק']] },
 }[PAGE_ID];
 if (PAGE_ID === 'm1') installM1();
 
@@ -144,7 +145,7 @@ function TopBar({ user, admin, children }) {
     <header className="sa-top">
       <span className="logo">1891</span>
       <nav className="sa-sites">
-        {[...SITES, ...(admin ? [['./admin.html', 'ניהול']] : [])].map(([href, label]) => <a key={href} href={href} className={href === './' + PAGE_ID + '.html' ? 'on' : ''}>{label}</a>)}
+        {(PAGE_ID === 'szm1' ? [] : [...SITES, ...(admin ? [['./admin.html', 'ניהול']] : [])]).map(([href, label]) => <a key={href} href={href} className={href === './' + PAGE_ID + '.html' ? 'on' : ''}>{label}</a>)}
       </nav>
       <span className="sa-grow" />
       {children}
@@ -185,7 +186,7 @@ function Shell({ user, admin }) {
         </nav>
       )}
       {!(PAGE_ID === 'shifts' && view === 0) && <Publisher />}
-      <iframe key={view} className="sa-frame" title={PAGE.views[view][1]} src={PAGE.views[view][0] + '?v=' + __BUILD__} />
+      <iframe key={view} className="sa-frame" title={PAGE.views[view][1]} src={PAGE.views[view][0] + (PAGE.views[view][0].includes('?') ? '&' : '?') + 'v=' + __BUILD__} />
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
@@ -339,6 +340,7 @@ function SplitPanel({ pub, reload, say }) {
   };
   const copy = (t, m) => navigator.clipboard && navigator.clipboard.writeText(t).then(() => say(m), () => {});
   const link = base() + 'm1.html';
+  const szLink = base() + 'shavtzak-m1.html';
   return (
     <section className="panel">
       <div className="panel-h"><h2>פיצול משימות</h2></div>
@@ -355,6 +357,10 @@ function SplitPanel({ pub, reload, say }) {
       <p className="small">קישור קבוע לשליחה למחלקה 1: <b dir="ltr" className="adm-link">{link}</b></p>
       <p className="muted small">כל שינוי בפיצול מתעדכן שם מיד. הדף פתוח רק למי שברשימת המורשים, עם אותה כניסה כמו בשאר האתר; מוסיפים אותם למטה, ב"הוספת מורשה". הקישור לא מופיע בתפריטים.</p>
       <div className="row-wrap"><button className="btn" onClick={() => copy(link, 'הקישור הועתק')}>העתקת הקישור</button></div>
+      <h3 className="adm-h3">השבצק של מחלקה 1</h3>
+      <p className="small">קישור קבוע: <b dir="ltr" className="adm-link">{szLink}</b></p>
+      <p className="muted small">מציג רק את מי ששויך למחלקה 1. כל סימון שם נשמר באותו שבצק, ואתה רואה אותו מיד בשבצק המלא (ולהפך). הוספה ומחיקה של חיילים רק בשבצק המלא.</p>
+      <div className="row-wrap"><button className="btn" onClick={() => copy(szLink, 'הקישור הועתק')}>העתקת הקישור</button></div>
     </section>
   );
 }
