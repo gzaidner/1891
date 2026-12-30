@@ -411,7 +411,7 @@ function Admin({ user }) {
     if (!out.m1.length && !acc.m1.length) delete out.m1; // the list exists only once someone is in it
     say('שומר…');
     // a write that gets no answer (weak mobile connection) would otherwise leave no trace at all
-    const within = (p, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('אין תשובה מהשרת (' + what + '). בדקו חיבור ונסו שוב')), 12000))]);
+    const within = (p, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('אין תשובה מהשרת (' + what + '). רעננו את הדף ובדקו אם נשמר')), 30000))]);
     try {
       await within(writeAccess(out), 'רשימת המורשים');
       // markers for the page shell: role_m1/<email> for every מחלקה 1 editor
@@ -516,7 +516,8 @@ function Admin({ user }) {
             <button className="btn" onClick={() => { navigator.clipboard && navigator.clipboard.writeText(location.origin + location.pathname.replace(/admin\.html$/, '') + 'my.html').then(() => say('הקישור הועתק'), () => {}); }}>העתקת הקישור</button>
             <button className="btn" onClick={() => { setForce(Date.now()); say('מעדכן…'); setTimeout(load, 8000); }}>עדכן עכשיו</button>
           </div>
-          {force ? <Publisher force={force} /> : <Publisher />}
+          {/* only on request here: a background update queues hundreds of writes and holds up saving the users list on a phone */}
+          {force ? <Publisher force={force} /> : null}
         </section>
 
         <section className="panel">
