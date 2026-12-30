@@ -203,8 +203,11 @@ try{let s=JSON.parse(localStorage.getItem('manning8')||'null');if(!s){s=JSON.par
 const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((r,x)=>(r[x]=v[x],r),{}):v);
 const snapS=()=>canon({P,d:base.map(t=>t.d),x:EX.d});
 let shared=null,ready=false,lastShared=null,saveT=0;
+/* view-only role (set by the page shell): the settings can be seen, not changed */
+const VO=(()=>{try{return window.parent!==window&&window.parent.__canWrite===false}catch(e){return false}})();
+if(VO){document.documentElement.classList.add('viewonly');const st=document.createElement('style');st.textContent='html.viewonly input,html.viewonly select,html.viewonly textarea,html.viewonly [contenteditable]{pointer-events:none;opacity:.75}html.viewonly body::before{content:"צפייה בלבד";display:block;background:#fff3cd;color:#664d03;text-align:center;padding:6px;font:600 14px sans-serif}';document.head.appendChild(st)}
 const save=()=>{const v=snapS();try{localStorage.setItem('manning8',v)}catch(e){}
-  if(!shared||!ready||v===lastShared)return;clearTimeout(saveT);
+  if(VO||!shared||!ready||v===lastShared)return;clearTimeout(saveT);
   saveT=setTimeout(()=>{const w=snapS();if(w===lastShared)return;lastShared=w;shared.set(JSON.parse(w)).catch(()=>{lastShared=null})},600)};
 const applyShared=o=>{if(!o||!o.P)return false;Object.assign(P,o.P);(o.d||[]).forEach((v,i)=>{if(base[i])base[i].d=v});if(o.x!=null)EX.d=o.x;return true};
 Promise.resolve(window.claude&&window.claude.use?window.claude.use('db'):null).catch(()=>null).then(db=>{

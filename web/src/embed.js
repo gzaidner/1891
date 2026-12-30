@@ -98,7 +98,7 @@ function makeUser() {
     search: async () => [],
     isOwner: async () => false,
     canEdit: async () => true,
-    can: async () => null, // not known up front: a refused write switches the page to read-only
+    can: async () => (typeof window.__canWrite === 'boolean' ? window.__canWrite : null), // set by the page shell from the role
   });
 }
 

@@ -2,11 +2,11 @@
 // the דוחות כ"א app, then the page from web/public/pages full screen, talking to Firestore through embed.js.
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { configured, watchUser, signIn, signInEmail, signUpEmail, resendVerification, resetPassword, reloadUser, signOut, checkAccess, readAccess } from './fb.js';
+import { configured, watchUser, signIn, signInEmail, signUpEmail, resendVerification, resetPassword, reloadUser, signOut, checkAccess, readAccess, isM1Editor } from './fb.js';
 import { installBridge, importDocs } from './embed.js';
 import { installM1, M1 } from './m1.jsx';
 import { getFs, currentEmail, writeAccess } from './fb.js';
-import { doc, setDoc, getDocs, getDoc, collection, deleteField } from 'firebase/firestore';
+import { doc, setDoc, getDocs, getDoc, collection, deleteField, deleteDoc } from 'firebase/firestore';
 import { stayFresh } from './fresh.js';
 import './styles.css';
 import './standalone.css';
@@ -23,6 +23,7 @@ const SITES = [
   ['./', 'דוחות כ"א יומיים'],
 ];
 const PAGE_ID = document.body.dataset.page;
+const M1_PAGES = ['m1', 'szm1'];
 const PAGE = {
   shavtzak: { title: 'שבצק בית / בסיס', ns: ['sz'], views: [['./pages/shavtzak.html', 'שבצק']] },
   shifts: { title: 'משמרות', ns: ['board'], views: [['./pages/board.html', 'לוח שיבוצים'], ['./pages/tasks.html', 'מערך משימות 24/7']] },
@@ -62,7 +63,11 @@ function Gate() {
       if (!(await checkAccess())) { setSt({ phase: 'denied', user }); return; }
       let admin = false;
       try { await readAccess(); admin = true; } catch { admin = false; }
-      setSt({ phase: 'ok', user, admin });
+      // roles: admin edits everything; m1 edits only the two מחלקה 1 pages; every other user only views
+      const role = admin ? 'admin' : (await isM1Editor()) ? 'm1' : 'user';
+      window.__role = role;
+      window.__canWrite = role === 'admin' || (role === 'm1' && M1_PAGES.includes(PAGE_ID));
+      setSt({ phase: 'ok', user, admin, role });
     } catch (e) { setSt({ phase: 'error', user, msg: e.message }); }
   };
   useEffect(() => {
@@ -79,6 +84,9 @@ function Gate() {
 
   if (st.phase === 'loading') return <div className="loading">טוען…</div>;
   if (st.phase === 'ok') {
+    if (st.role === 'm1' && (PAGE_ID === 'shavtzak' || PAGE_ID === 'shifts')) return (
+      <div className="gate"><div className="gate-card"><h1>{PAGE.title}</h1><p className="alert warn">ההרשאה שלך היא למחלקה 1. הדפים שלך:</p>
+        <div className="row-btns"><a className="btn primary" href="./shavtzak-m1.html">שבצק מחלקה 1</a><a className="btn primary" href="./m1.html">משימות מחלקה 1</a></div></div></div>);
     if (PAGE_ID === 'm1') return <M1 />;
     if (PAGE_ID === 'admin') return st.admin ? <Admin user={st.user} /> : (
       <div className="gate"><div className="gate-card"><h1>ניהול</h1><p className="alert warn">הדף הזה למנהלים בלבד.</p><a className="btn" href="./shavtzak.html">לשבצק</a></div></div>);
@@ -146,7 +154,7 @@ function TopBar({ user, admin, children }) {
     <header className="sa-top">
       <span className="logo">1891</span>
       <nav className="sa-sites">
-        {(PAGE_ID === 'szm1' ? [] : [...SITES, ...(admin ? [['./admin.html', 'ניהול']] : [])]).map(([href, label]) => <a key={href} href={href} className={href === './' + PAGE_ID + '.html' ? 'on' : ''}>{label}</a>)}
+        {(window.__role === 'm1' ? [['./shavtzak-m1.html', 'שבצק מחלקה 1'], ['./m1.html', 'משימות מחלקה 1']] : PAGE_ID === 'szm1' ? [] : [...SITES, ...(admin ? [['./admin.html', 'ניהול']] : [])]).map(([href, label]) => <a key={href} href={href} className={href === './' + PAGE_ID + '.html' ? 'on' : ''}>{label}</a>)}
       </nav>
       <span className="sa-grow" />
       {children}
@@ -372,7 +380,7 @@ function Admin({ user }) {
   const [visits, setVisits] = useState({});
   const [data, setData] = useState(null);
   const [email, setEmail] = useState('');
-  const [asAdmin, setAsAdmin] = useState(false);
+  const [asAdmin, setAsAdmin] = useState('u');
   const [q, setQ] = useState('');
   const [toast, setToast] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -383,7 +391,7 @@ function Admin({ user }) {
     const fs = getFs();
     try {
       const a = (await getDoc(doc(fs, 'access/main'))).data() || {};
-      setAcc({ admins: a.admins || [], users: a.users || [] });
+      setAcc({ admins: a.admins || [], users: a.users || [], m1: a.m1 || [] });
     } catch (e) { say('טעינת הרשימה נכשלה: ' + e.message); }
     try { const v = {}; (await getDocs(collection(fs, 'visits'))).forEach(d => { v[d.id] = d.data(); }); setVisits(v); } catch { /* none yet */ }
     try {
@@ -398,30 +406,39 @@ function Admin({ user }) {
   useEffect(() => { load(); }, []);
 
   const save = async next => {
-    try { await writeAccess(next); setAcc(next); say('נשמר'); }
+    const out = { ...next };
+    if (!out.m1.length && !acc.m1.length) delete out.m1; // the list exists only once someone is in it
+    try {
+      await writeAccess(out);
+      // markers for the page shell: role_m1/<email> for every מחלקה 1 editor
+      const fs = getFs(), was = new Set(acc.m1), now = new Set(next.m1);
+      for (const e of now) if (!was.has(e)) await setDoc(doc(fs, 'role_m1', e), { at: Date.now() });
+      for (const e of was) if (!now.has(e)) await deleteDoc(doc(fs, 'role_m1', e));
+      setAcc(next); say('נשמר');
+    }
     catch (e) { say('השמירה נכשלה: ' + e.message); }
   };
+  // role: 'a' admin (edits everything), 'm' מחלקה 1 (edits the מחלקה 1 שבצק and tasks only), 'u' view only
+  const without = e => ({ admins: acc.admins.filter(x => x !== e), users: acc.users.filter(x => x !== e), m1: acc.m1.filter(x => x !== e) });
+  const withRole = (e, r) => { const n = without(e); if (r === 'a') n.admins.push(e); else if (r === 'm') n.m1.push(e); else n.users.push(e); return n; };
   const add = () => {
     const e = norm(email);
     if (!valid(e)) { say('כתובת מייל לא תקינה'); return; }
-    const users = acc.users.filter(x => x !== e), admins = acc.admins.filter(x => x !== e);
-    save(asAdmin ? { users, admins: [...admins, e] } : { admins, users: [...users, e] });
-    setEmail(''); setAsAdmin(false);
+    save(withRole(e, asAdmin || 'u'));
+    setEmail(''); setAsAdmin('u');
   };
-  const setRole = (e, adm) => {
-    const users = acc.users.filter(x => x !== e), admins = acc.admins.filter(x => x !== e);
-    save(adm ? { users, admins: [...admins, e] } : { admins, users: [...users, e] });
-  };
+  const setRole = (e, r) => save(withRole(e, r));
   const remove = e => {
     if (confirm !== e) { setConfirm(e); setTimeout(() => setConfirm(c => (c === e ? '' : c)), 4000); return; }
     setConfirm('');
-    save({ admins: acc.admins.filter(x => x !== e), users: acc.users.filter(x => x !== e) });
+    save(without(e));
   };
 
   if (!acc) return <div className="sa"><TopBar user={user} admin /><div className="loading">טוען…</div></div>;
   const me = currentEmail();
-  const rows = [...acc.admins.map(e => [e, true]), ...acc.users.map(e => [e, false])].filter(([e]) => !q || e.includes(norm(q)));
-  const listed = new Set([...acc.admins, ...acc.users]);
+  const rows = [...acc.admins.map(e => [e, 'a']), ...acc.m1.map(e => [e, 'm']), ...acc.users.map(e => [e, 'u'])].filter(([e]) => !q || e.includes(norm(q)));
+  const listed = new Set([...acc.admins, ...acc.users, ...acc.m1]);
+  const ROLE = { a: 'מנהל (עריכה)', m: 'מחלקה 1 (עריכה)', u: 'צפייה בלבד' };
   const entered = [...listed].filter(e => visits[e]).length;
   const strangers = Object.keys(visits).filter(e => !listed.has(e));
 
@@ -433,7 +450,8 @@ function Admin({ user }) {
         <div className="adm-stats">
           <div><b>{listed.size}</b><span>מורשים לאתר</span></div>
           <div><b>{acc.admins.length}</b><span>מנהלים</span></div>
-          <div><b>{acc.users.length}</b><span>משתמשים</span></div>
+          <div><b>{acc.m1.length}</b><span>מחלקה 1</span></div>
+          <div><b>{acc.users.length}</b><span>צפייה בלבד</span></div>
           <div><b>{entered}</b><span>נכנסו לשבצק / משמרות</span></div>
         </div>
 
@@ -441,10 +459,10 @@ function Admin({ user }) {
           <div className="panel-h"><h2>הוספת מורשה</h2></div>
           <div className="add-user">
             <input type="email" dir="ltr" placeholder="name@example.com" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} />
-            <label className="small"><input type="checkbox" checked={asAdmin} onChange={e => setAsAdmin(e.target.checked)} /> מנהל</label>
+            <select value={asAdmin || 'u'} onChange={e => setAsAdmin(e.target.value)}><option value="u">צפייה בלבד</option><option value="m">מחלקה 1 (עריכה)</option><option value="a">מנהל (עריכה)</option></select>
             <button className="btn primary" onClick={add}>הוספה</button>
           </div>
-          <p className="muted small">אחרי ההוספה שלחו לו את הקישור. עם Gmail נכנסים בכפתור Google; עם כל מייל אחר נרשמים עם סיסמה ומאמתים בקישור שנשלח למייל. הגישה היא לשלושת הדפים, כולל הדוחות.</p>
+          <p className="muted small">אחרי ההוספה שלחו לו את הקישור. עם Gmail נכנסים בכפתור Google; עם כל מייל אחר נרשמים עם סיסמה ומאמתים בקישור שנשלח למייל. צפייה בלבד: רואה את השבצק והמשמרות ולא משנה. מחלקה 1: עורך רק את השבצק והמשימות של מחלקה 1, בדפים שלהם, ולא נכנס לשבצק ולמשמרות המלאים. מנהל: עורך הכול.</p>
         </section>
 
         <section className="panel">
@@ -454,13 +472,13 @@ function Admin({ user }) {
             <thead><tr><th>מייל</th><th>תפקיד</th><th>כניסה אחרונה</th><th>דפים</th><th></th></tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan={5} className="muted">אין תוצאות.</td></tr>}
-              {rows.map(([e, adm]) => {
+              {rows.map(([e, r]) => {
                 const v = visits[e];
                 return (
                   <tr key={e}>
                     <td dir="ltr" style={{ textAlign: 'right' }}>{e}{e === me ? ' (את/ה)' : ''}</td>
-                    <td>{e === me ? (adm ? 'מנהל' : 'משתמש') : (
-                      <select value={adm ? 'a' : 'u'} onChange={ev => setRole(e, ev.target.value === 'a')}><option value="u">משתמש</option><option value="a">מנהל</option></select>)}</td>
+                    <td>{e === me ? ROLE[r] : (
+                      <select value={r} onChange={ev => setRole(e, ev.target.value)}><option value="u">צפייה בלבד</option><option value="m">מחלקה 1 (עריכה)</option><option value="a">מנהל (עריכה)</option></select>)}</td>
                     <td>{v ? when(v.last) : <span className="muted">עוד לא נכנס</span>}</td>
                     <td className="small">{v ? PAGES_SEEN.filter(([k]) => v[k]).map(([, l]) => l).join(', ') : ''}</td>
                     <td>{e !== me && <button className={'btn small' + (confirm === e ? ' danger' : '')} onClick={() => remove(e)}>{confirm === e ? 'לחצו שוב להסרה' : 'הסרה'}</button>}</td>

@@ -190,6 +190,7 @@ dialog textarea{width:100%;min-height:110px;background:var(--slot);border:1px so
   .pool{position:fixed;z-index:15;top:auto;bottom:0;inset-inline:0;border-radius:12px 12px 0 0;border-width:1px 0 0;max-height:none;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 18px rgba(0,0,0,.14)}
   .pool-list{max-height:112px}
 }
+html.viewonly .chip,html.viewonly .slot,html.viewonly .heldbar{pointer-events:none}html.viewonly #manage,html.viewonly .heldbar{display:none!important}
 </style>
 </head>
 <body>
@@ -724,6 +725,9 @@ function renderPlist(){
 
 /* ---------- storage ---------- */
 var docRef=null,saveT=0,chain=Promise.resolve(),dirty=false,readOnly=false;
+/* 1891 app: view-only role (set by the page shell) — nothing can be moved and nothing is written */
+var VIEWONLY=false;try{VIEWONLY=window.parent!==window&&window.parent.__canWrite===false}catch(e){}
+if(VIEWONLY){readOnly=true;document.documentElement.classList.add("viewonly")}
 function setStatus(s){$("status").textContent=s}
 function norm(d){
   var o={people:[],slots:{},vac:{}};
@@ -880,6 +884,7 @@ function init(){
   var use=window.claude&&window.claude.use?window.claude.use("db"):Promise.resolve(null);
   Promise.resolve(use).catch(function(){return null}).then(function(db){
     if(!db){setStatus("נשמר במכשיר הזה");return}
+    if(VIEWONLY)setTimeout(function(){setStatus("צפייה בלבד")},0);
     try{docRef=db.doc("roster/main")}catch(_){setStatus("נשמר במכשיר הזה");return}
     setStatus("טוען…");
     var slow=setTimeout(function(){setStatus("אין חיבור לנתונים השמורים. מוצג מה שנשמר במכשיר")},10000);
@@ -890,7 +895,7 @@ function init(){
         var remote=norm(JSON.parse(JSON.stringify(snap.data())));
         if(JSON.stringify(remote)!==JSON.stringify(state)){state=remote;try{localStorage.setItem(LS,JSON.stringify(state))}catch(_){}render()}
       }
-      if(!snap.metadata.fromCache){setStatus("נשמר");if(!SZ.boardReady){SZ.boardReady=true;szSync()}pubSoon();}
+      if(!snap.metadata.fromCache){setStatus(VIEWONLY?"צפייה בלבד":"נשמר");if(!SZ.boardReady){SZ.boardReady=true;szSync()}pubSoon();}
     },function(){clearTimeout(slow);docRef=null;setStatus("נשמר במכשיר הזה")});
   });
 }

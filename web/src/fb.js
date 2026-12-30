@@ -80,7 +80,14 @@ export async function readAccess() {
   const s = await getDoc(doc(fs, 'access/main'));
   return s.exists() ? s.data() : { admins: [], users: [] };
 }
-export const writeAccess = data => setDoc(doc(fs, 'access/main'), data);
+// merge: the reports app writes only admins/users, the 1891 admin page also writes m1 (מחלקה 1 editors)
+export const writeAccess = data => setDoc(doc(fs, 'access/main'), data, { merge: true });
+// מחלקה 1 editors have a marker role_m1/<email>, kept by the admin page next to access/main.m1 (the rules check access/main)
+export async function isM1Editor() {
+  const e = (auth && auth.currentUser && auth.currentUser.email || '').toLowerCase();
+  if (!e) return false;
+  try { return (await getDoc(doc(fs, 'role_m1', e))).exists(); } catch { return false; }
+}
 // a read that succeeds means the security rules let this user in
 export async function checkAccess() {
   try { await getDoc(doc(fs, 'config/main')); return true; }

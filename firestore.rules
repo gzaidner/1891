@@ -1,7 +1,10 @@
 rules_version = '2';
 // Access: Google sign-in, or e-mail + password with a verified address. OWNER_EMAIL is the app owner (always admin, cannot be locked out).
-// Others are listed in access/main { admins: [...], users: [...] } (lower-case emails),
-// edited from the app's "משתמשים" tab.
+// Others are listed in access/main { admins: [...], users: [...], m1: [...] } (lower-case emails), edited from the admin page
+// (and admins/users also from the reports app's "משתמשים" tab).
+//   admins – edit everything
+//   users  – view the שבצק and the shifts; edit only the daily reports (דוחות כ"א)
+//   m1     – מחלקה 1: view, and edit only the מחלקה 1 pages (marks in the שבצק, the מחלקה 1 tasks)
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -13,18 +16,33 @@ service cloud.firestore {
     function isOwner() { return signedIn() && email() == 'OWNER_EMAIL'; }
     function isAdmin() { return isOwner() || (signedIn() && hasAcc() && email() in acc().get('admins', [])); }
     function isUser() { return isAdmin() || (signedIn() && hasAcc() && email() in acc().get('users', [])); }
+    function isM1() { return signedIn() && hasAcc() && email() in acc().get('m1', []); }
+    function isViewer() { return isUser() || isM1(); }
+    // the שבצק (sz_), shifts board (board_), 24/7 tasks (tasks_), מחלקה 1 copy (m1_) and soldiers' records (pub_): admins only
+    function adminOnly(col) { return col.matches('(sz|board|tasks|m1|pub|role)_.*'); }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
 
     match /access/main {
       allow read: if isAdmin();
       allow write: if isAdmin()
-        && request.resource.data.keys().hasOnly(['admins', 'users'])
+        && request.resource.data.keys().hasOnly(['admins', 'users', 'm1'])
         && request.resource.data.admins is list && request.resource.data.users is list;
     }
     match /{col}/{id} {
-      allow read, write: if col != 'access' && isUser();
+      allow read: if col != 'access' && isViewer();
+      allow write: if col != 'access' && (isAdmin() || (isUser() && !adminOnly(col)));
     }
+    // מחלקה 1 editors
+    match /role_m1/{id} { allow get: if signedIn() && id == email(); }  // marker read by the page to know the role (written by admins)
+    match /sz_soldiers/{id} { allow update: if isM1() && onlyChanges(['marks']); }  // home/base marks only
+    match /sz_log/{id} { allow create: if isM1(); }
+    match /m1_plan/{id} { allow write: if isM1(); }
+    match /pub_me/{id} { allow write: if isM1(); }
+    match /pub_key/{id} { allow write: if isM1(); }
+    match /pub_cfg/main { allow update: if isM1() && onlyChanges(['salt', 'sumsJson', 'ksumsJson', 'at', 'count']); }
+    // everyone allowed in records their own visit (shown on the admin page)
+    match /visits/{id} { allow write: if isViewer() && id == email(); }
     // my.html: a soldier's personal record is read by its exact id, without signing in (never listed).
-    // The records are written by signed-in users through the rule above (from the לוח שיבוצים page).
     match /pub_me/{id} { allow get: if true; }
     match /pub_key/{id} { allow get: if true; }
   }
