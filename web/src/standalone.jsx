@@ -387,7 +387,7 @@ function Admin({ user }) {
   const [confirm, setConfirm] = useState('');
   const [pub, setPub] = useState(null);
   const [force, setForce] = useState(0);
-  const say = m => { setToast(m); setTimeout(() => setToast(''), 3000); };
+  const say = m => { setToast(m); clearTimeout(say.t); say.t = setTimeout(() => setToast(''), m.length > 30 ? 9000 : 3000); };
   const load = async () => {
     const fs = getFs();
     try {
@@ -409,12 +409,15 @@ function Admin({ user }) {
   const save = async next => {
     const out = { ...next };
     if (!out.m1.length && !acc.m1.length) delete out.m1; // the list exists only once someone is in it
+    say('שומר…');
+    // a write that gets no answer (weak mobile connection) would otherwise leave no trace at all
+    const within = (p, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('אין תשובה מהשרת (' + what + '). בדקו חיבור ונסו שוב')), 12000))]);
     try {
-      await writeAccess(out);
+      await within(writeAccess(out), 'רשימת המורשים');
       // markers for the page shell: role_m1/<email> for every מחלקה 1 editor
       const fs = getFs(), was = new Set(acc.m1), now = new Set(next.m1);
-      for (const e of now) if (!was.has(e)) await setDoc(doc(fs, 'role_m1', e), { at: Date.now() });
-      for (const e of was) if (!now.has(e)) await deleteDoc(doc(fs, 'role_m1', e));
+      for (const e of now) if (!was.has(e)) await within(setDoc(doc(fs, 'role_m1', e), { at: Date.now() }), 'סימון מחלקה 1');
+      for (const e of was) if (!now.has(e)) await within(deleteDoc(doc(fs, 'role_m1', e)), 'סימון מחלקה 1');
       setAcc(next); say('נשמר');
     }
     catch (e) { say('השמירה נכשלה: ' + e.message); }
