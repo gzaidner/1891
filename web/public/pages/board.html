@@ -824,6 +824,10 @@ function pubNorm(n){return String(n||"").replace(/["'׳״`\-\.]/g," ").replace(/
   .split(/\s+/).filter(Boolean).map(function(t){return t.length>2?t.replace(/[הא]$/,""):t})}
 function pubHash(x){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(x)).then(function(b){return Array.from(new Uint8Array(b)).map(function(v){return v.toString(16).padStart(2,"0")}).join("")})}
 async function publish(){
+  /* only the full board of an admin publishes. The מחלקה 1 board sees only its own tasks: publishing from it too made the
+     two boards rewrite every soldier's record in turn, again and again (what used up the daily writes) */
+  var role=null;try{role=window.parent.__role}catch(e){}
+  if(M1||(role&&role!=="admin"))return;
   if(!pubDb||!SZ.loaded||!SZ.boardReady||readOnly||!SZ.cfg||!window.crypto||!crypto.subtle)return;
   if(pubBusy){pubAgain=true;return}
   pubBusy=true;
